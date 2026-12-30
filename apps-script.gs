@@ -12,6 +12,19 @@ const TABS = {
   Regulars: ['id', 'name', 'store', 'link', 'removed'],
 };
 const WORK = '_work';
+// Everything else the page keeps. s text, n number, d date, t time, b yes or no, u link. priv: only in the private view
+const REC = {
+  bill: { tab: 'Bills', priv: true, f: { name: 's', amount: 'n', next: 'd', day: 'n', every: 's', auto: 'b', link: 'u', note: 's' } },
+  pay: { tab: 'Bill payments', priv: true, f: { bill: 's', name: 's', amount: 'n', when: 't' } },
+  time: { tab: 'Client time', priv: true, f: { client: 's', start: 't', end: 't', note: 's' } },
+  mile: { tab: 'Mileage', priv: true, f: { date: 'd', miles: 'n', why: 's', client: 's' } },
+  exp: { tab: 'Receipts', priv: true, f: { date: 'd', amount: 'n', store: 's', category: 's', note: 's' } },
+  car: { tab: 'Vehicles', f: { name: 's', odo: 'n' } },
+  svc: { tab: 'Car care', f: { car: 's', name: 's', months: 'n', miles: 'n', last: 'd', lodo: 'n' } },
+  fix: { tab: 'Car history', f: { car: 's', svc: 's', name: 's', date: 'd', odo: 'n', cost: 'n', note: 's' } },
+  appl: { tab: 'Appliances', f: { name: 's', brand: 's', model: 's', serial: 's', part: 's', plink: 'u', bought: 'd', warranty: 'd', manual: 'u', note: 's' } },
+};
+for (const k in REC) TABS[REC[k].tab] = ['id'].concat(Object.keys(REC[k].f), 'removed');
 
 function setup() {
   const ss = SpreadsheetApp.getActive();
@@ -46,6 +59,12 @@ function setup() {
     sh.getRange('A1:A5').setFontWeight('bold');
     sh.getRange('B1').setBackground('#DCEBFF');
   }
+  const st = ss.getSheetByName('Setup');
+  if (!st.getRange('A8').getValue()) {
+    st.getRange('A8:B9').setValues([['Morning email hour (0 to 23, clear it for no email)', 7], ['Send the morning email to', Session.getEffectiveUser().getEmail()]]);
+    st.getRange('A8:A9').setFontWeight('bold');
+  }
+  if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'everyHour')) ScriptApp.newTrigger('everyHour').timeBased().everyHours(1).create();
   const blank = ss.getSheetByName('Sheet1');
   if (blank && blank.getLastRow() === 0) ss.deleteSheet(blank);
 }
@@ -79,8 +98,26 @@ const ms = v => v instanceof Date ? v.getTime() : 0;
 const yes = v => v === true || String(v).toUpperCase() === 'TRUE';
 const time = v => { const n = Number(v); return n > 0 && n < Date.now() + 3e5 ? new Date(n) : null; };
 
+function clean(type, v) {
+  if (type === 'n') { const n = Number(v); return v === '' || v == null || !isFinite(n) ? '' : n; }
+  if (type === 'd') return /^\d{4}-\d\d-\d\d$/.test(v || '') ? "'" + v : '';
+  if (type === 't') return time(v) || '';
+  if (type === 'b') return !!v;
+  if (type === 'u') return /^https:\/\//i.test(v || '') ? words(v, 1500) : '';
+  return words(v, 300);
+}
+
+function records(ss, kind) {
+  const R = REC[kind];
+  return rows(ss, R.tab).filter(o => !yes(o.removed)).map(o => {
+    const v = { id: String(o.id) };
+    for (const f in R.f) v[f] = R.f[f] === 't' ? ms(o[f]) : R.f[f] === 'n' ? (o[f] === '' ? '' : Number(o[f])) : R.f[f] === 'b' ? yes(o[f]) : o[f] instanceof Date ? Utilities.formatDate(o[f], Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(o[f]);
+    return v;
+  });
+}
+
 function rows(ss, name) {
-  const sh = ss.getSheetByName(name), n = sh.getLastRow() - 1, heads = TABS[name];
+  const sh = ss.getSheetByName(name), heads = TABS[name], n = sh ? sh.getLastRow() - 1 : 0;
   if (n < 1) return [];
   return sh.getRange(2, 1, n, heads.length).getValues().map((r, i) => { const o = { row: i + 2 }; heads.forEach((h, k) => o[h] = r[k]); return o; }).filter(o => o.id !== '');
 }
@@ -108,6 +145,10 @@ function write(ss, ops, owner) {
     } else if (op.k === 'reg') {
       name = 'Regulars'; okay = okay && !!v.s;
       line = [words(id), words(v.s, 120), words(v.st, 10), words(v.u, 1500), !!v.gone];
+    } else if (op.k === 'rec' && Object.prototype.hasOwnProperty.call(REC, op.kind)) {
+      const R = REC[op.kind];
+      name = R.tab; okay = okay && (owner || !R.priv) && !!ss.getSheetByName(name);
+      line = [words(id)].concat(Object.keys(R.f).map(f => clean(R.f[f], v[f])), !!v.gone);
     } else okay = false;
     if (!okay) { refused.push(id); continue; }
     const sh = ss.getSheetByName(name), was = tab(name).get(id), at = was ? was.row : sh.getLastRow() + 1;
@@ -132,5 +173,53 @@ function read(ss, owner) {
   const month = now.getTime() - 30 * 864e5;
   const lists = rows(ss, 'Lists').filter(l => !yes(l.removed) && (owner || l.kind === 'buy') && (!l.done || ms(l.done) > month)).map(l => ({ id: String(l.id), s: String(l.text), k: String(l.kind), st: String(l.store), u: String(l.link), by: String(l.by), t: ms(l.added), done: ms(l.done) || null }));
   const regs = rows(ss, 'Regulars').filter(r => !yes(r.removed)).map(r => ({ id: String(r.id), s: String(r.name), st: String(r.store), u: String(r.link) }));
-  return { items: items, log: log, old: old, lists: lists, regs: regs };
+  const recs = {};
+  for (const k in REC) if (owner || !REC[k].priv) recs[k] = records(ss, k);
+  return { items: items, log: log, old: old, lists: lists, regs: regs, recs: recs };
+}
+
+// ---- The morning email ----
+function everyHour() {
+  const st = SpreadsheetApp.getActive().getSheetByName('Setup'), hour = String(st.getRange('B8').getValue()).trim(), tz = Session.getScriptTimeZone(), now = new Date();
+  if (hour === '' || Number(hour) !== Number(Utilities.formatDate(now, tz, 'H'))) return;
+  const p = PropertiesService.getScriptProperties(), today = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+  if (p.getProperty('sent') === today) return;
+  sendMorningEmail();
+  p.setProperty('sent', today);
+}
+
+// Run this one yourself to see the email now
+function sendMorningEmail() {
+  const ss = SpreadsheetApp.getActive(), to = String(ss.getSheetByName('Setup').getRange('B9').getValue()).trim(), text = morningText(ss);
+  if (to && text) MailApp.sendEmail({ to: to, subject: 'Today at home: ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'EEEE, MMMM d'), body: text + '\n\nOpen the tracker: ' + SITE });
+}
+
+function morningText(ss) {
+  const tz = Session.getScriptTimeZone(), num = s => { const a = String(s).split('-').map(Number); return Date.UTC(a[0], a[1] - 1, a[2]) / 864e5; };
+  const today = num(Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd')), dayOf = t => num(Utilities.formatDate(new Date(t), tz, 'yyyy-MM-dd'));
+  const when = d => d < 0 ? 'overdue ' + -d + (d === -1 ? ' day' : ' days') : d === 0 ? 'due today' : d === 1 ? 'due tomorrow' : 'due in ' + d + ' days';
+  const all = read(ss, true), last = {}, parts = [], add = (title, list) => { if (list.length) parts.push(title + '\n' + list.map(x => '- ' + x).join('\n')); };
+  for (const i in all.old) for (const w in all.old[i]) last[i + '|' + w] = all.old[i][w][1];
+  for (const e of all.log) { const k = e[2] + '|' + e[3]; last[k] = Math.max(last[k] || 0, e[1]); }
+  const chores = [];
+  for (const i of all.items) {
+    if (i.per !== 'days') continue;
+    if (i.who.length) i.who.forEach(w => { const t = last[i.id + '|' + w]; if (t) { const d = i.n - (today - dayOf(t)); if (d <= 0) chores.push(i.name + ', ' + w + ': ' + when(d)); } });
+    else { const t = Math.max(0, ...Object.keys(last).filter(k => k.split('|')[0] === i.id).map(k => last[k])); if (t) { const d = i.n - (today - dayOf(t)); if (d <= 0) chores.push(i.name + ': ' + when(d)); } }
+  }
+  add('BILLS', all.recs.bill.filter(b => b.next && num(b.next) - today <= 7).sort((a, b) => a.next < b.next ? -1 : 1).map(b => b.name + (b.amount === '' ? '' : ' $' + Number(b.amount).toFixed(2)) + ': ' + when(num(b.next) - today) + (b.auto ? ' (autopay)' : '')));
+  add('AROUND THE HOUSE', chores);
+  add('EVERY DAY', all.items.filter(i => i.per === 'day' && !i.priv).map(i => i.name + (i.n > 1 ? ' (' + i.n + ' times)' : '')));
+  add('CAR', all.recs.svc.map(s => {
+    const car = all.recs.car.find(c => c.id === s.car); if (!car) return null;
+    let d = null, m = null;
+    if (s.last && s.months) { const a = s.last.split('-').map(Number), end = new Date(Date.UTC(a[0], a[1] - 1 + Number(s.months) + 1, 0)).getUTCDate(); d = Date.UTC(a[0], a[1] - 1 + Number(s.months), Math.min(a[2], end)) / 864e5 - today; }
+    if (s.lodo !== '' && s.miles && car.odo !== '') m = Number(s.lodo) + Number(s.miles) - Number(car.odo);
+    const say = [d !== null && d <= 14 ? when(d) : '', m !== null && m <= 500 ? (m <= 0 ? 'over by ' + -m + ' miles' : m + ' miles left') : ''].filter(String);
+    return say.length ? car.name + ', ' + s.name + ': ' + say.join(', ') : null;
+  }).filter(Boolean));
+  add("DON'T FORGET", all.lists.filter(l => l.k !== 'buy' && !l.done).map(l => ({ text: 'Text: ', call: 'Call: ' }[l.k] || '') + l.s));
+  add('SHOPPING LIST', all.lists.filter(l => l.k === 'buy' && !l.done).map(l => l.s));
+  add('STILL RUNNING', all.recs.time.filter(t => t.start && !t.end).map(t => 'Client timer for ' + t.client));
+  return parts.join('\n\n');
 }
