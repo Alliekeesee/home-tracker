@@ -178,8 +178,38 @@ function read(ss, owner) {
   return { items: items, log: log, old: old, lists: lists, regs: regs, recs: recs };
 }
 
+// ---- Autopay: once the date has passed, note the payment and move the bill to its next date ----
+function addMonths(s, n, day) {
+  const a = s.split('-').map(Number), end = new Date(Date.UTC(a[0], a[1] + n, 0)).getUTCDate();
+  return new Date(Date.UTC(a[0], a[1] - 1 + n, Math.min(day || a[2], end))).toISOString().slice(0, 10);
+}
+function nextDate(b) {
+  if (b.every === 'week') return new Date(Date.parse(b.next + 'T00:00:00Z') + 7 * 864e5).toISOString().slice(0, 10);
+  return addMonths(b.next, { quarter: 3, half: 6, year: 12 }[b.every] || 1, b.day);
+}
+function autopay() {
+  const ss = SpreadsheetApp.getActive(), tz = Session.getScriptTimeZone(), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return;
+  try {
+    const ops = [];
+    for (const b of records(ss, 'bill')) {
+      if (!b.auto || !b.next) continue;
+      let moved = false;
+      for (let n = 0; n < 60 && b.next < today && !b.gone; n++) {
+        ops.push({ k: 'rec', kind: 'pay', v: { id: 'auto-' + b.id + '-' + b.next, bill: b.id, name: b.name, amount: b.amount, when: Date.parse(b.next + 'T18:00:00Z') } });
+        if (b.every === 'once') b.gone = true; else b.next = nextDate(b);
+        moved = true;
+      }
+      if (moved) ops.push({ k: 'rec', kind: 'bill', v: b });
+    }
+    if (ops.length) write(ss, ops, true);
+  } finally { lock.releaseLock(); }
+}
+
 // ---- The morning email ----
 function everyHour() {
+  autopay();
   const st = SpreadsheetApp.getActive().getSheetByName('Setup'), hour = String(st.getRange('B8').getValue()).trim(), tz = Session.getScriptTimeZone(), now = new Date();
   if (hour === '' || Number(hour) !== Number(Utilities.formatDate(now, tz, 'H'))) return;
   const p = PropertiesService.getScriptProperties(), today = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
@@ -207,7 +237,8 @@ function morningText(ss) {
     if (i.who.length) i.who.forEach(w => { const t = last[i.id + '|' + w]; if (t) { const d = i.n - (today - dayOf(t)); if (d <= 0) chores.push(i.name + ', ' + w + ': ' + when(d)); } });
     else { const t = Math.max(0, ...Object.keys(last).filter(k => k.split('|')[0] === i.id).map(k => last[k])); if (t) { const d = i.n - (today - dayOf(t)); if (d <= 0) chores.push(i.name + ': ' + when(d)); } }
   }
-  add('BILLS', all.recs.bill.filter(b => b.next && num(b.next) - today <= 7).sort((a, b) => a.next < b.next ? -1 : 1).map(b => b.name + (b.amount === '' ? '' : ' $' + Number(b.amount).toFixed(2)) + ': ' + when(num(b.next) - today) + (b.auto ? ' (autopay)' : '')));
+  add('COMING OUT OF YOUR ACCOUNT', all.recs.bill.filter(b => b.auto && b.next && num(b.next) - today <= 3).sort((a, b) => a.next < b.next ? -1 : 1).map(b => { const d = num(b.next) - today; return b.name + (b.amount === '' ? '' : ' $' + Number(b.amount).toFixed(2)) + ': ' + (d < 0 ? 'came out' : d === 0 ? 'today' : d === 1 ? 'tomorrow' : 'in ' + d + ' days'); }));
+  add('BILLS TO PAY', all.recs.bill.filter(b => !b.auto && b.next && num(b.next) - today <= 7).sort((a, b) => a.next < b.next ? -1 : 1).map(b => b.name + (b.amount === '' ? '' : ' $' + Number(b.amount).toFixed(2)) + ': ' + when(num(b.next) - today)));
   add('AROUND THE HOUSE', chores);
   add('EVERY DAY', all.items.filter(i => i.per === 'day' && !i.priv).map(i => i.name + (i.n > 1 ? ' (' + i.n + ' times)' : '')));
   add('CAR', all.recs.svc.map(s => {
