@@ -19,6 +19,7 @@ const REC = {
   pay: { tab: 'Bill payments', priv: true, f: { bill: 's', name: 's', amount: 'n', when: 't' } },
   inv: { tab: 'Home inventory', priv: true, f: { name: 's', category: 's', room: 's', brand: 's', model: 's', serial: 's', price: 'n', bought: 'd', store: 's', warranty: 'd', note: 's', photos: 's' } },
   bday: { tab: 'Birthdays', priv: true, f: { name: 's', month: 'n', day: 'n', year: 'n', phone: 's', msg: 's', gifts: 'l', memorial: 'b', note: 's' } },
+  good: { tab: 'Good things', priv: true, f: { date: 'd', text: 'l' } },
   pet: { tab: 'Pets', f: { name: 's', type: 's', born: 'd', food: 'l', meds: 'l', vet: 's', chip: 's', note: 'l' } },
   plog: { tab: 'Pet records', f: { pet: 's', what: 's', date: 'd', detail: 's', next: 'd' } },
   bin: { tab: 'Storage bins', f: { name: 's', place: 's', items: 'l' } },
@@ -354,5 +355,68 @@ function morningText(ss) {
   add("DON'T FORGET", all.lists.filter(l => l.k !== 'buy' && !l.done).map(l => ({ text: 'Text: ', call: 'Call: ' }[l.k] || '') + l.s));
   add('SHOPPING LIST', all.lists.filter(l => l.k === 'buy' && !l.done).map(l => l.s));
   add('WARRANTY ENDING SOON', all.recs.inv.concat(all.recs.appl).filter(x => x.warranty && num(x.warranty) >= today && num(x.warranty) - today <= 30).map(x => x.name + ': ends ' + x.warranty));
+  const md = Utilities.formatDate(new Date(), tz, 'MM-dd');
+  add('A GOOD THING FROM THIS DAY', all.recs.good.filter(g => g.date.slice(5) === md && num(g.date) < today).map(g => g.date.slice(0, 4) + ': ' + g.text));
   return parts.join('\n\n');
+}
+
+// ---- Birthdays and your Google Contacts (optional) ----
+// Needs the People API: in the left bar click + next to Services, choose People API, Add.
+// Step 1 only looks. It fills a "Contact matches" tab for you to check.
+const MATCHES = 'Contact matches';
+function contactsStep1Match() {
+  if (typeof People === 'undefined') throw new Error('Click + next to Services on the left, choose People API, click Add, then run this again.');
+  const ss = SpreadsheetApp.getActive(), all = [];
+  let page = '';
+  do {
+    const r = People.People.Connections.list('people/me', Object.assign({ personFields: 'names,nicknames,phoneNumbers,birthdays', pageSize: 1000 }, page ? { pageToken: page } : {}));
+    (r.connections || []).forEach(c => {
+      const names = (c.names || []).map(n => n.displayName).concat((c.nicknames || []).map(n => n.value)).filter(Boolean);
+      if (names.length) all.push({ id: c.resourceName, name: names[0], keys: names.map(plain), phone: ((c.phoneNumbers || [])[0] || {}).value || '', has: !!(c.birthdays || []).length });
+    });
+    page = r.nextPageToken || '';
+  } while (page);
+  const lines = [];
+  records(ss, 'bday').filter(b => !b.memorial).forEach(b => {
+    const want = plain(b.name), bare = plain(b.name.replace(/^(aunt|uncle|grandma|grandpa)\s+(?=\S)/i, '')), date = b.month + '/' + b.day + (b.year ? '/' + b.year : '');
+    const exact = all.filter(c => c.keys.includes(want)), maybe = all.filter(c => !exact.includes(c) && c.keys.some(k => k === bare || (bare.includes(' ') ? k.includes(bare) : k.split(' ')[0] === bare))).slice(0, 8);
+    exact.forEach(c => lines.push([exact.length === 1, b.name, date, c.name, c.phone, 'Same name', c.has ? 'Has a birthday already' : '', b.id, c.id]));
+    maybe.forEach(c => lines.push([false, b.name, date, c.name, c.phone, 'Maybe', c.has ? 'Has a birthday already' : '', b.id, c.id]));
+    if (!exact.length && !maybe.length) lines.push([false, b.name, date, '', '', 'Not found', '', b.id, '']);
+  });
+  const sh = ss.getSheetByName(MATCHES) || ss.insertSheet(MATCHES);
+  sh.clear();
+  sh.getRange(1, 1, 1, 9).setValues([['Use it?', 'Birthday', 'Date', 'Contact found', 'Phone', 'Match', 'Result', 'birthday id', 'contact id']]).setFontWeight('bold');
+  if (!lines.length) return;
+  sh.getRange(2, 1, lines.length, 9).setValues(lines.map(l => l.map(v => typeof v === 'string' ? words(v, 200) : v)));
+  sh.getRange(2, 1, lines.length, 1).insertCheckboxes();
+  sh.setFrozenRows(1);
+  sh.hideColumns(8, 2);
+}
+const plain = v => String(v).toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
+
+// Step 2 saves only the rows you checked. It never changes a birthday or phone number that is already there.
+function contactsStep2Save() {
+  const ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(MATCHES);
+  if (!sh || sh.getLastRow() < 2) throw new Error('Run contactsStep1Match first.');
+  const lines = sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues(), picked = lines.filter(l => l[0] === true && l[8]), bdays = new Map(records(ss, 'bday').map(b => [b.id, b])), ops = [];
+  lines.forEach((l, i) => {
+    if (l[0] !== true || !l[8]) return;
+    const say = t => sh.getRange(i + 2, 7).setValue(t), b = bdays.get(String(l[7]));
+    if (!b || b.memorial) return say('Skipped');
+    if (picked.filter(x => x[7] === l[7]).length > 1) return say('Check only one row for ' + b.name);
+    try {
+      const c = People.People.get(l[8], { personFields: 'birthdays,phoneNumbers' });
+      let done = 'Already had a birthday';
+      if (!(c.birthdays || []).length) {
+        People.People.updateContact({ resourceName: c.resourceName, etag: c.etag, birthdays: [{ date: Object.assign({ month: b.month, day: b.day }, b.year ? { year: b.year } : {}) }] }, c.resourceName, { updatePersonFields: 'birthdays' });
+        done = 'Birthday added';
+      }
+      const phone = ((c.phoneNumbers || [])[0] || {}).value || '';
+      if (phone && !b.phone) { b.phone = phone; ops.push({ k: 'rec', kind: 'bday', v: b }); done += ', number copied to tracker'; }
+      say(done);
+      Utilities.sleep(700); // Google limits how fast contacts can change
+    } catch (err) { console.error(err); say('Did not save. Run step 2 again.'); }
+  });
+  if (ops.length) { const lock = LockService.getScriptLock(); lock.waitLock(20000); try { write(ss, ops, true); } finally { lock.releaseLock(); } }
 }

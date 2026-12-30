@@ -64,7 +64,7 @@ dialog{border:0;border-radius:20px;background:var(--card);color:var(--ink);width
 
 <div id="v-me" hidden>
 <div class="card" id="lockc"><h2>Private view</h2><p>Bills, birthdays, home inventory, reminders and your own habits. Enter your passcode to open it on this phone.</p><form id="pf" class="two"><input id="pp" type="password" inputmode="numeric" autocomplete="off" required aria-label="Passcode" placeholder="Passcode"><button class="solid">Open</button></form></div>
-<div id="mine"><div class="subs" id="subs"></div><div id="sub-x"></div><div id="sub-me"><div class="card"><h2>Don't forget</h2><form id="nf" style="margin-top:10px;display:grid;gap:8px"><input id="nt" maxlength="300" required autocomplete="off" aria-label="What to remember" placeholder="Who, and what about?"><div class="two"><select id="nk" aria-label="Kind"><option value="text">Text someone</option><option value="call">Call someone</option><option value="idea">Idea</option></select><button class="solid">Add</button></div></form><div id="nl" style="margin-top:12px"></div></div>
+<div id="mine"><div class="subs" id="subs"></div><div id="sub-x"></div><div id="sub-me"><div class="card"><h2>One good thing</h2><p id="gp">What was good about today?</p><form id="gf" style="display:grid;gap:8px"><textarea id="gt" maxlength="1000" rows="2" required aria-label="One good thing from today" placeholder="It can be small"></textarea><button class="solid">Save</button></form><div id="gl"></div></div><div class="card"><h2>Don't forget</h2><form id="nf" style="margin-top:10px;display:grid;gap:8px"><input id="nt" maxlength="300" required autocomplete="off" aria-label="What to remember" placeholder="Who, and what about?"><div class="two"><select id="nk" aria-label="Kind"><option value="text">Text someone</option><option value="call">Call someone</option><option value="idea">Idea</option></select><button class="solid">Add</button></div></form><div id="nl" style="margin-top:12px"></div></div>
 <div id="mineItems"></div></div><button class="line" id="lock" style="width:100%">Lock private view on this phone</button></div></div>
 
 <div id="v-more" hidden>
@@ -156,6 +156,7 @@ const F={
  pay:['payment',[['amount','Amount that came out','money',1]]],
  inv:['item',[['name','What it is','text',1],['price','What you paid','money'],['category','Type','text',0,'types'],['room','Room','text',0,'rooms'],['brand','Brand','text'],['model','Model number','text'],['serial','Serial number','text'],['bought','Bought','date'],['store','Store','text'],['warranty','Warranty ends','date'],['note','Note','text']]],
  bday:['birthday',[['name','Name','text',1],['month','Month',{1:'January',2:'February',3:'March',4:'April',5:'May',6:'June',7:'July',8:'August',9:'September',10:'October',11:'November',12:'December'},1],['day','Day','num',1],['year','Year born (if you know it)','num'],['phone','Phone number','tel'],['msg','Your birthday text','text'],['gifts','Gift ideas','area'],['note','Note','text'],['memorial','This is a remembrance (no birthday text)','check']]],
+ good:['good thing',[['date','Date','date',1],['text','What was good','area',1]]],
  pet:['pet',[['name','Name','text',1],['type','Kind of pet','text',0,'petkinds'],['food','Food: what, how much and when','area'],['meds','Meds: what, how much and when','area'],['vet','Vet','text'],['born','Birthday or adoption day','date'],['chip','Microchip number','text'],['note','Good to know','area']]],
  plog:['record',[['what','What',{'Vet visit':'Vet visit',Shot:'Shot',Weight:'Weight',Medicine:'Medicine',Other:'Other'}],['date','Date','date',1],['detail','Details, like the shot or the weight','text',1],['next','Due again','date']]],
  bin:['bin',[['name','Name or number on the bin','text',1],['place','Where it is','text',0,'places'],['items',"What's inside",'area']]],
@@ -171,7 +172,7 @@ const SERVICES=[['Oil change',6,5000],['Tire rotation',6,6000],['Engine air filt
 let ed=null,sub='me';
 function edit(kind,id,extra={}){
  const was=id?data.recs[kind]?.[id]:null,v=was||{date:today(),every:'month',...extra},[what,fields]=F[kind];if(kind==='bday'&&!was&&!v.month)v.month=new Date().getMonth()+1;ed={kind,was,extra};
- $('rt').textContent=kind==='fix'?(was||extra).name:was?was.name||was.client||was.store||'Edit '+what:'Add a '+what;$('rk').hidden=!was;
+ $('rt').textContent=kind==='fix'?(was||extra).name:was?was.name||'Edit '+what:'Add a '+what;$('rk').hidden=!was;
  const lists={types:['Electronics','Appliance','Tool','Furniture','Jewelry','Outdoor','Sports','Other'],rooms:[...new Set([...R('inv').map(x=>x.room).filter(Boolean),'Kitchen','Living room','Bedroom','Garage','Basement','Office'])],petkinds:['Dog','Cat','Other'],places:[...new Set([...R('bin').map(x=>x.place).filter(Boolean),'Garage','Basement','Attic','Shed','Closet'])]};ed.photos=kind==='inv'?ids(v):[];
  $('rb').innerHTML=fields.map(([k,label,type,need,list])=>{const val=v[k]??'',a=`id="r-${k}" ${need?'required':''}`;
   if(type==='check')return`<label class="ck" style="margin-top:12px"><input type="checkbox" id="r-${k}" ${val?'checked':''}>${label}</label>`;
@@ -263,6 +264,11 @@ function drawBdays(X){
  const soon=L.filter(x=>x.d<=30),rest=L.filter(x=>x.d>30),mon=[...new Set(rest.map(x=>x.at.toLocaleDateString([],{month:'long',year:'numeric'})))],need=L.filter(x=>!x.b.memorial&&!phone(x.b.phone)).length;
  X.innerHTML=`<section class="card"><h2>Next 30 days</h2>${soon.map(one).join('')||'<p>No birthdays in the next 30 days.</p>'}${need?`<p style="margin:12px 0 0">Tap a name to add a phone number, and a Text button shows up with your message ready to send.</p>`:''}${plusB('bday','Add a birthday')}</section>`+mon.map(m=>`<section class="card"><h2>${m}</h2>${rest.filter(x=>x.at.toLocaleDateString([],{month:'long',year:'numeric'})===m).map(one).join('')}</section>`).join('');
 }
+function drawGood(){
+ const G=R('good').sort((a,b)=>a.date<b.date?1:-1),now=G.filter(g=>g.date===today()),past=G.filter(g=>g.date.slice(5)===today().slice(5)&&g.date<today()),g1=g=>`<div class="r"><button class="nm" data-k="good" data-id="${esc(g.id)}"><b class="ln" style="font-weight:500;margin:0">${esc(g.text)}</b><small>${nice(g.date)}</small></button></div>`,open=$('gl').querySelector('details')?.open;
+ $('gp').textContent=now.length?'Saved for today. You can add another.':'What was good about today?';
+ $('gl').innerHTML=(now.length?'<div style="margin-top:12px">'+now.map(g1).join('')+'</div>':'')+(past.length?'<h3>On this day</h3>'+past.map(g1).join(''):'')+(G.length>now.length?`<details class="sm" ${open?'open':''}><summary>Look back (${G.length})</summary>${G.filter(g=>g.date!==today()).slice(0,200).map(g1).join('')}</details>`:'');
+}
 // ---- what a pet sitter sees ----
 function drawSit(r){for(const v of['start','home','shop','care','hist','me','more'])$('v-'+v).hidden=true;$('nav').hidden=true;$('v-sit').hidden=false;$('day').textContent='Pet care';$('sub').textContent='Food, meds and who to call.';
  $('v-sit').innerHTML=(data?'<button class="line" data-v="care" style="width:100%;margin-bottom:12px">Back to your tracker</button>':'')+r.pets.map(p=>`<section class="card"><h2>${esc(p.name)}</h2><p style="margin-bottom:0">${esc(p.type)}</p>${kv('Food',p.food)}${kv('Meds',p.meds)}${kv('Good to know',p.note)}${kv('Vet',p.vet)}</section>`).join('')+(r.contacts.length?`<section class="card"><h2>Who to call and where things are</h2>${r.contacts.map(c=>`<div class="r"><div class="nm"><b>${esc(c.name)}</b><small class="ln">${esc([c.detail,c.phone].filter(Boolean).join('\n'))}</small></div>${call(c.phone)}</div>`).join('')}</section>`:'')}
@@ -278,9 +284,10 @@ function drawMoney(){
 // ---- tags: ?log=name ----
 const slug=(w,n)=>w.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'n'+(n+1),BASE=location.origin+location.pathname.replace(/index\.html$/,'');
 function runTag({n,t}){
- const priv=/^(remember|bills|inventory|shots|birthdays)$/.test(n)||KIND[n];
+ const priv=/^(remember|bills|inventory|shots|birthdays|good)$/.test(n)||KIND[n];
  if(priv&&!data.owner){show('me');card('This tag is private','Open the private view with the passcode, then tap the tag again.');return}
  if(n==='bills'){sub='bill';hide();return show('me')}
+ if(n==='good'){sub='me';hide();show('me');return $('gt').focus()}
  if(n==='birthdays'){sub='bday';hide();return show('me')}
  if(n==='emergency'){csub='emer';hide();return show('care')}
  if(n==='pets'){csub='pet';hide();return show('care')}
@@ -349,13 +356,13 @@ function draw(){
  drawCare();
  // private
  $('lockc').hidden=data.owner;$('mine').hidden=!data.owner;
- if(data.owner){$('nl').innerHTML=wants().filter(n=>n.k!=='buy').sort((a,b)=>b.t-a.t).map(n=>line(n,(KIND[n.k]||'Note')+', '+near(n.t).toLowerCase())).join('')||'<p>Nothing waiting on you.</p>';$('mineItems').innerHTML=group(M,E);drawMoney()}
- else{$('sub-x').innerHTML=$('mineItems').innerHTML=$('nl').innerHTML=''}
+ if(data.owner){$('nl').innerHTML=wants().filter(n=>n.k!=='buy').sort((a,b)=>b.t-a.t).map(n=>line(n,(KIND[n.k]||'Note')+', '+near(n.t).toLowerCase())).join('')||'<p>Nothing waiting on you.</p>';$('mineItems').innerHTML=group(M,E);drawGood();drawMoney()}
+ else{$('gl').innerHTML=$('sub-x').innerHTML=$('mineItems').innerHTML=$('nl').innerHTML=''}
  // more
  const T=[['Shopping list','buy']];for(const g of G){T.push(['Shopping list: '+g.s,'buy-'+g.id]);const p=prod(g.u);if(p)T.push([g.s+', straight to '+STORE[p.st]+' cart',cart(p.st,[p.id])])}
  T.push(['Emergency page','emergency'],['Pet pages','pets']);for(const b of R('bin'))T.push(['Bin: '+b.name,'bin-'+b.id]);
  for(const a of R('appl'))T.push([a.name+' details','appl-'+a.id]);for(const c of R('car'))T.push([c.name+', update miles','car-'+c.id]);
- if(data.owner)T.unshift(['Bills','bills'],['Home inventory','inventory'],['Birthdays','birthdays'],["Don't forget list",'remember'],['Text someone','text'],['Call someone','call'],['Idea','idea']);
+ if(data.owner)T.unshift(['Bills','bills'],['Home inventory','inventory'],['Birthdays','birthdays'],['One good thing','good'],["Don't forget list",'remember'],['Text someone','text'],['Call someone','call'],['Idea','idea']);
  for(const i of all){T.push([i.name+(i.who.length?', asks which one':''),i.id]);i.who.forEach((w,k)=>T.push([nameOf(i,w),i.id+'-'+slug(w,k)]))}
  $('tl').innerHTML=T.map(([a,b])=>`<div class="r"><div class="nm"><b>${esc(a)}</b></div><button class="tx" data-c="${esc(b)}" aria-label="Copy link for ${esc(a)}">Copy</button></div>`).join('');
  const has=new Set(all.map(i=>i.name.toLowerCase()));$('ideas').innerHTML=IDEAS.map((x,n)=>has.has(x[0].toLowerCase())?'':`<button class="line" data-i="${n}">${x[0]}</button>`).join('')+'<button class="solid" data-new>Make your own</button>';
@@ -389,6 +396,7 @@ $('prev').onclick=()=>{off--;draw()};$('next').onclick=()=>{if(off<0)off++;draw(
 $('late').onclick=()=>{const t=past($('when'));if(!t)return;const w=cur.who.length?$('pick').value:'';add(cur.id,w,t,nameOf(cur,w)+' logged',false);$('when').value=''};
 $('fm').onsubmit=e=>{e.preventDefault();const name=$('fn').value.trim();if(!name)return;const was=cur?data.items.find(i=>i.id===cur.id)||cur:{id:uid('h'),o:Date.now()};change('item',{...was,name,n:Math.max(1,+$('fnum').value||1),per:$('fper').value,cat:$('fcat').value.trim()||'Other',who:[...new Set($('fwho').value.split(',').map(s=>s.trim()).filter(Boolean))],care:$('fcare').checked,priv:data.owner&&$('fpriv').checked});$('dlg').close();toast('Saved')};
 $('kill').onclick=()=>{const i=cur;$('dlg').close();change('item',{...i,gone:true});toast(i.name+' removed',()=>change('item',{...i,gone:false}))};
+$('gf').onsubmit=e=>{e.preventDefault();const v=$('gt').value.trim();if(!v)return;$('gt').value='';change('rec',{id:uid('g'),date:today(),text:v},'good');toast('Saved')};
 $('nf').onsubmit=e=>{e.preventDefault();const s=$('nt').value.trim();if(!s)return;$('nt').value='';hide();change('list',{id:uid('n'),s,k:$('nk').value,st:'',u:'',by:cfg.me||'',t:Date.now(),done:null});toast('Added to your list')};
 $('sf').onsubmit=e=>{e.preventDefault();const s=$('si').value.trim(),u=$('su').value.trim();if(!s||!data)return;const p=prod(u);
  if(u&&!p&&/(^|\/\/|\.)(a\.co|amzn\.to|w\.mt|walmrt\.us)\//i.test(u))return toast('Short links hide the product. Open it and copy the full address.');
@@ -409,6 +417,7 @@ $('demo').onclick=()=>{demo=true;const d=864e5,n=Date.now(),L=[['a1','Litter box
  put('inv',[{name:'Table saw',category:'Tool',room:'Garage',brand:'Sample',model:'TS-10',serial:'A12345',price:649,bought:day(-400),store:'Hardware store',warranty:'',note:'',photos:'x'},{name:'65 inch TV',category:'Electronics',room:'Living room',brand:'Sample',model:'Q65',serial:'',price:899.99,bought:day(-90),store:'',warranty:'',note:'',photos:''},{name:'Laptop',category:'Electronics',room:'Living room',brand:'Sample',model:'Air 13',serial:'C02X',price:1099,bought:'',store:'',warranty:'',note:'',photos:'x'}]);
  const bd=k=>{const x=plus(new Date(),k);return{month:x.getMonth()+1,day:x.getDate()}};
  put('bday',[{name:'Sam Lee',...bd(0),year:1990,phone:'5550100',msg:'',gifts:'',memorial:false,note:''},{name:'Aunt Jo',...bd(9),year:1965,phone:'',msg:'',gifts:'Garden gloves\nCandle',memorial:false,note:''},{name:'Grandpa Al',...bd(20),year:1931,phone:'',msg:'',gifts:'',memorial:true,note:'1931 to 2015'},{name:'Kim',...bd(55),year:'',phone:'5550101',msg:'',gifts:'',memorial:false,note:''}]);
+ put('good',[{date:day(-1),text:'First snow, and nobody had anywhere to be.'},{date:day(-365),text:'Made soup with Mom.'}]);
  put('pet',[{name:'Rex',type:'Dog',born:'',food:'2 cups, morning and night',meds:'',vet:'Oak Street Vet',chip:'',note:'Pulls on the leash.'},{name:'Whiskers',type:'Cat',born:'',food:'Half a cup, morning and night',meds:'1 pill with breakfast',vet:'Oak Street Vet',chip:'',note:''}]);put('plog',[{pet:'pet0',what:'Shot',date:day(-360),detail:'Rabies',next:day(5)},{pet:'pet0',what:'Weight',date:day(-30),detail:'62 pounds',next:''}]);
  put('bin',[{name:'Bin 1',place:'Garage, top shelf',items:'Christmas lights\nTree skirt\nStockings'},{name:'Bin 2',place:'Basement',items:'Camping stove\nTent'}]);put('emer',[{name:'Water shutoff',detail:'Basement, left of the water heater. Turn right to close.',phone:'',sit:true},{name:'Oak Street Vet',detail:'Open until 6',phone:'5550199',sit:true}]);
  put('car',[{name:'SUV',odo:82100}]);put('svc',[{car:'car0',name:'Oil change',months:6,miles:5000,last:day(-150),lodo:77600},{car:'car0',name:'Tire rotation',months:6,miles:6000,last:day(-190),lodo:76900},{car:'car0',name:'Registration',months:12,miles:'',last:'',lodo:''}]);
