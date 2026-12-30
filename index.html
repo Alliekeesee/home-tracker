@@ -15,15 +15,16 @@
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 Figtree,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 h1,h2,h3,p{margin:0}h1{font-size:30px;font-weight:800;line-height:1.1}h2{font-size:20px;font-weight:800;line-height:1.2}
-button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;min-height:44px;padding:0;text-align:left}
+textarea{height:auto!important;min-height:96px;padding:10px 12px!important;resize:vertical;line-height:1.4}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;min-height:44px;padding:0;text-align:left}
 :focus-visible{outline:3px solid var(--key);outline-offset:2px}
 main{max-width:680px;margin:auto;padding:16px}
 header{background:var(--blue);color:#fff}header div{max-width:680px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 16px 20px}header p{margin-top:4px;font-size:17px}
 .card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px}.card>p{color:var(--soft);margin:4px 0 12px}.card>h2+.r{margin-top:6px}
 .solid,.line{border-radius:12px;padding:0 18px;font-weight:700;text-align:center;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:44px}
 .solid{background:var(--key);color:var(--onkey)}.line{border:2px solid var(--key);color:var(--key)}.bt{display:flex;flex-wrap:wrap;gap:8px}
-input:not([type=checkbox]),select{width:100%;height:46px;border:2px solid var(--line);border-radius:12px;background:var(--card);padding:0 12px;font-size:16px}option{color:#0a2047;background:#fff}
-label{display:block;font-weight:700;margin-top:12px}label input:not([type=checkbox]),label select{margin-top:4px;font-weight:500}.ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:0}.ck input{width:22px;height:22px;flex:none;accent-color:var(--key)}
+input:not([type=checkbox]),select,textarea{width:100%;height:46px;border:2px solid var(--line);border-radius:12px;background:var(--card);padding:0 12px;font-size:16px}option{color:#0a2047;background:#fff}
+label{display:block;font-weight:700;margin-top:12px}label input:not([type=checkbox]),label select,label textarea{margin-top:4px;font-weight:500}.ln{white-space:pre-line;overflow-wrap:anywhere;margin:4px 0 0}.kv{margin-top:12px}.kv b{display:block;font-size:14px;color:var(--soft)}.ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:0}.ck input{width:22px;height:22px;flex:none;accent-color:var(--key)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
 /* one row for everything */
 .r{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:8px 0}.r:last-child{padding-bottom:0}
@@ -57,11 +58,12 @@ dialog{border:0;border-radius:20px;background:var(--card);color:var(--ink);width
 
 <div id="v-shop" hidden><div class="card"><h2>Shopping list</h2><form id="sf" style="margin-top:10px;display:grid;gap:8px"><input id="si" maxlength="120" required autocomplete="off" aria-label="What do you need?" placeholder="What do you need?"><div class="two"><select id="sst" aria-label="Store"><option value="walmart">Walmart</option><option value="aldi">Aldi</option><option value="amazon">Amazon</option><option value="any">Any store</option></select><button class="solid">Add</button></div><input id="su" type="url" maxlength="1500" autocomplete="off" aria-label="Product link, optional" placeholder="Product link (optional)"><label class="ck"><input id="sr" type="checkbox">Keep as a regular, with its own tag</label></form></div><div id="sl"></div><div id="srl"></div></div>
 
-<div id="v-care" hidden></div>
+<div id="v-care" hidden><div class="subs" id="csubs"></div><div class="card" id="cq" hidden><label for="bq" style="margin-top:0">Find something in a bin</label><input id="bq" type="search" autocomplete="off" placeholder="Christmas lights"></div><div id="care-x"></div></div>
+<div id="v-sit" hidden></div>
 <div id="v-hist" hidden><div class="card"><div class="bar"><h2 id="wt">This week</h2><div class="bt"><button class="line" id="prev" aria-label="Previous week">&#8592;</button><button class="line" id="next" aria-label="Next week">&#8594;</button></div></div><div class="wk" id="week"></div></div><div class="card"><h2>How many times</h2><div class="bt" id="span" style="margin-top:10px"><button class="line" data-s="month">Month</button><button class="line" data-s="year">Year</button><button class="line" data-s="all">Ever</button></div><div id="sums"></div></div></div>
 
 <div id="v-me" hidden>
-<div class="card" id="lockc"><h2>Private view</h2><p>Bills, home inventory, reminders and your own habits. Enter your passcode to open it on this phone.</p><form id="pf" class="two"><input id="pp" type="password" inputmode="numeric" autocomplete="off" required aria-label="Passcode" placeholder="Passcode"><button class="solid">Open</button></form></div>
+<div class="card" id="lockc"><h2>Private view</h2><p>Bills, birthdays, home inventory, reminders and your own habits. Enter your passcode to open it on this phone.</p><form id="pf" class="two"><input id="pp" type="password" inputmode="numeric" autocomplete="off" required aria-label="Passcode" placeholder="Passcode"><button class="solid">Open</button></form></div>
 <div id="mine"><div class="subs" id="subs"></div><div id="sub-x"></div><div id="sub-me"><div class="card"><h2>Don't forget</h2><form id="nf" style="margin-top:10px;display:grid;gap:8px"><input id="nt" maxlength="300" required autocomplete="off" aria-label="What to remember" placeholder="Who, and what about?"><div class="two"><select id="nk" aria-label="Kind"><option value="text">Text someone</option><option value="call">Call someone</option><option value="idea">Idea</option></select><button class="solid">Add</button></div></form><div id="nl" style="margin-top:12px"></div></div>
 <div id="mineItems"></div></div><button class="line" id="lock" style="width:100%">Lock private view on this phone</button></div></div>
 
@@ -113,7 +115,7 @@ function look(i,w,E){ // where one thing stands: done, share, words
  return{l,c,p:Math.min(1,c/n),full:c>=n,due:i.per==='day'&&c<n,s:c+' of '+n+' '+{day:'today',week:'this week',month:'this month'}[i.per]};
 }
 function merge(op){const v=op.v;if(op.k==='log')data.log[v.id]=v;else if(op.k==='rec')(data.recs[op.kind]??={})[v.id]=v;else if(op.k==='item'){data.items=data.items.filter(i=>i.id!==v.id).concat(v)}else data[op.k==='list'?'lists':'regs'][v.id]=v}
-function take(r){data={items:r.items,log:Object.fromEntries(r.log.map(([id,t,i,w,b])=>[id,{id,t,i,w,by:b}])),old:r.old,lists:Object.fromEntries(r.lists.map(l=>[l.id,l])),regs:Object.fromEntries(r.regs.map(g=>[g.id,g])),recs:Object.fromEntries(Object.entries(r.recs||{}).map(([k,l])=>[k,Object.fromEntries(l.map(x=>[x.id,x]))])),owner:r.owner};fresh=true;problem=''}
+function take(r){data={items:r.items,log:Object.fromEntries(r.log.map(([id,t,i,w,b])=>[id,{id,t,i,w,by:b}])),old:r.old,lists:Object.fromEntries(r.lists.map(l=>[l.id,l])),regs:Object.fromEntries(r.regs.map(g=>[g.id,g])),recs:Object.fromEntries(Object.entries(r.recs||{}).map(([k,l])=>[k,Object.fromEntries(l.map(x=>[x.id,x]))])),owner:r.owner,sitter:r.sitter||''};fresh=true;problem=''}
 const keep=()=>{if(demo)return;store('hq',queue.length?queue:null);if(data)store('hd',data)};
 async function ask(body,wait=30000){const c=new AbortController(),k=setTimeout(()=>c.abort(),wait);try{const r=await fetch(cfg.url,{method:'POST',body:JSON.stringify({key:cfg.key,pass:cfg.pass||'',...body}),signal:c.signal});return await r.json()}finally{clearTimeout(k)}}
 // One request at a time. Taps wait in a queue on the phone until the Sheet has them.
@@ -153,6 +155,11 @@ const F={
  bill:['bill',[['name','Name','text',1],['amount','Amount','money'],['next','Next due','date',1],['every','Repeats',EVERY],['auto','On autopay, just remind me','check'],['link','Link to pay it','url'],['note','Note (no account numbers)','text']]],
  pay:['payment',[['amount','Amount that came out','money',1]]],
  inv:['item',[['name','What it is','text',1],['price','What you paid','money'],['category','Type','text',0,'types'],['room','Room','text',0,'rooms'],['brand','Brand','text'],['model','Model number','text'],['serial','Serial number','text'],['bought','Bought','date'],['store','Store','text'],['warranty','Warranty ends','date'],['note','Note','text']]],
+ bday:['birthday',[['name','Name','text',1],['month','Month',{1:'January',2:'February',3:'March',4:'April',5:'May',6:'June',7:'July',8:'August',9:'September',10:'October',11:'November',12:'December'},1],['day','Day','num',1],['year','Year born (if you know it)','num'],['phone','Phone number','tel'],['msg','Your birthday text','text'],['gifts','Gift ideas','area'],['note','Note','text'],['memorial','This is a remembrance (no birthday text)','check']]],
+ pet:['pet',[['name','Name','text',1],['type','Kind of pet','text',0,'petkinds'],['food','Food: what, how much and when','area'],['meds','Meds: what, how much and when','area'],['vet','Vet','text'],['born','Birthday or adoption day','date'],['chip','Microchip number','text'],['note','Good to know','area']]],
+ plog:['record',[['what','What',{'Vet visit':'Vet visit',Shot:'Shot',Weight:'Weight',Medicine:'Medicine',Other:'Other'}],['date','Date','date',1],['detail','Details, like the shot or the weight','text',1],['next','Due again','date']]],
+ bin:['bin',[['name','Name or number on the bin','text',1],['place','Where it is','text',0,'places'],['items',"What's inside",'area']]],
+ emer:['emergency item',[['name','What or who','text',1],['phone','Phone number','tel'],['detail','Where it is or what to do','area'],['sit','Show it to pet sitters too','check']]],
  car:['vehicle',[['name','Name','text',1],['odo','Miles on it now','num']]],
  svc:['car service',[['name','What','text',1],['months','Every how many months','num'],['miles','Every how many miles','num'],['last','Last done','date'],['lodo','Miles on it then','num']]],
  fix:['service',[['date','Date','date',1],['odo','Miles on it','num'],['cost','Cost','money'],['note','Note','text']]],
@@ -163,20 +170,23 @@ const outSay=d=>d<0?'Came out':d===0?'Comes out today':d===1?'Comes out tomorrow
 const SERVICES=[['Oil change',6,5000],['Tire rotation',6,6000],['Engine air filter',12,15000],['Wiper blades',12,''],['Brake check',12,12000],['Registration',12,'']];
 let ed=null,sub='me';
 function edit(kind,id,extra={}){
- const was=id?data.recs[kind]?.[id]:null,v=was||{date:today(),every:'month',...extra},[what,fields]=F[kind];ed={kind,was,extra};
+ const was=id?data.recs[kind]?.[id]:null,v=was||{date:today(),every:'month',...extra},[what,fields]=F[kind];if(kind==='bday'&&!was&&!v.month)v.month=new Date().getMonth()+1;ed={kind,was,extra};
  $('rt').textContent=kind==='fix'?(was||extra).name:was?was.name||was.client||was.store||'Edit '+what:'Add a '+what;$('rk').hidden=!was;
- const lists={types:['Electronics','Appliance','Tool','Furniture','Jewelry','Outdoor','Sports','Other'],rooms:[...new Set([...R('inv').map(x=>x.room).filter(Boolean),'Kitchen','Living room','Bedroom','Garage','Basement','Office'])]};ed.photos=kind==='inv'?ids(v):[];
+ const lists={types:['Electronics','Appliance','Tool','Furniture','Jewelry','Outdoor','Sports','Other'],rooms:[...new Set([...R('inv').map(x=>x.room).filter(Boolean),'Kitchen','Living room','Bedroom','Garage','Basement','Office'])],petkinds:['Dog','Cat','Other'],places:[...new Set([...R('bin').map(x=>x.place).filter(Boolean),'Garage','Basement','Attic','Shed','Closet'])]};ed.photos=kind==='inv'?ids(v):[];
  $('rb').innerHTML=fields.map(([k,label,type,need,list])=>{const val=v[k]??'',a=`id="r-${k}" ${need?'required':''}`;
   if(type==='check')return`<label class="ck" style="margin-top:12px"><input type="checkbox" id="r-${k}" ${val?'checked':''}>${label}</label>`;
   if(typeof type==='object')return`<label>${label}<select ${a}>${Object.entries(type).map(([o,s])=>`<option value="${o}" ${o===val?'selected':''}>${s}</option>`).join('')}</select></label>`;
-  const t={money:'type="number" step="0.01" min="0" inputmode="decimal"',num:'type="number" step="any" min="0" inputmode="decimal"',date:'type="date"',datetime:'type="datetime-local"',url:'type="url" placeholder="https://"',text:'maxlength="200" autocomplete="off"'}[type];
+  if(type==='area')return`<label>${label}<textarea ${a} maxlength="1900" rows="3">${esc(val)}</textarea></label>`;
+  const t={tel:'type="tel" maxlength="30" autocomplete="off"',money:'type="number" step="0.01" min="0" inputmode="decimal"',num:'type="number" step="any" min="0" inputmode="decimal"',date:'type="date"',datetime:'type="datetime-local"',url:'type="url" placeholder="https://"',text:'maxlength="200" autocomplete="off"'}[type];
   return`<label>${label}<input ${a} ${t} ${list?`list="r-${list}"`:''} value="${esc(type==='datetime'?(val?local(val):''):val)}"></label>${list?`<datalist id="r-${list}">${lists[list].map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`:''}`}).join('')+(kind==='inv'?'<div id="r-ph"></div>':'');if(kind==='inv')drawPh();
+ if(kind==='bday'&&navigator.contacts?.select){const b=document.createElement('button');b.type='button';b.className='line';b.style.marginTop='8px';b.textContent='Pick from my contacts';b.onclick=async()=>{try{const[c]=await navigator.contacts.select(['name','tel']);if(!c)return;if(c.tel?.[0])$('r-phone').value=c.tel[0];else toast('That contact has no phone number.');if(!$('r-name').value&&c.name?.[0])$('r-name').value=c.name[0]}catch{toast("Couldn't open your contacts. Type the number in.")}};$('r-phone').parentElement.after(b)}
  if(!$('rd').open)$('rd').showModal();$('rd').scrollTop=0;
 }
 function saveRec(){
  const{kind,was,extra}=ed,{name:_n,...rest}=extra,v={...(kind==='fix'?extra:rest),...was,id:was?.id||uid(kind[0])};
  for(const[k,,type]of F[kind][1]){const el=$('r-'+k);v[k]=type==='check'?el.checked:type==='money'||type==='num'?(el.value===''?'':+el.value):type==='datetime'?(el.value?+new Date(el.value):0):el.value.trim()}
  if(kind==='inv'){v.photos=ed.photos.join(',');delete v.f;if(extra.f)found=found.filter(x=>x.f!==extra.f)}
+ if(kind==='bday'){v.month=+v.month;if(!(v.day>=1&&v.day<=new Date(2024,v.month,0).getDate()))return toast('Check the day of the month.');if(v.year!==''&&!(v.year>1900&&v.year<=new Date().getFullYear()))return toast('Check the year born, or leave it blank.')}
  if(kind==='bill'&&v.next!==was?.next)v.day=dn(v.next).getDate();
  change('rec',v,kind);
  if(kind==='car'&&!was)SERVICES.forEach(([name,m,mi],n)=>change('rec',{id:uid('s')+n,car:v.id,name,months:m,miles:mi,last:'',lodo:''},'svc'));
@@ -185,7 +195,7 @@ function saveRec(){
 }
 function pay(b){const p={id:uid('p'),bill:b.id,name:b.name,amount:b.amount,when:Date.now()};change('rec',p,'pay');change('rec',b.every==='once'?{...b,gone:true}:{...b,next:step(b)},'bill');toast(b.name+' paid',()=>{change('rec',{...p,gone:true},'pay');change('rec',b,'bill')})}
 // ---- home inventory ----
-let found=[],reading='';
+let found=[],reading='',sitting=false;
 const ids=v=>String(v.photos||'').split(',').filter(Boolean);
 const WHY={nokey:'Photo saved. To fill in the details for you, add a free Gemini key in the Setup tab of your Sheet.',key:"Photo saved, but Google didn't accept the Gemini key in your Setup tab.",busy:'Photo saved, but the reader is busy or at its limit. Type it in or try again later.',unclear:"Photo saved, but it couldn't be read. Type in the details."};
 function drawPh(){$('r-ph').innerHTML=`<h3>Photos and receipts</h3><div class="bt">${ed.photos.map((p,n)=>`<button type="button" class="line" data-look="${esc(p)}">Photo ${n+1}</button>`).join('')}<button type="button" class="line" data-ph>Add a photo</button></div>`}
@@ -218,33 +228,67 @@ const keepFound=v=>{const{f,...x}=v;found=found.filter(y=>y.f!==f);change('rec',
 function svcState(s,c){const D1=s.last&&s.months?until(months(s.last,+s.months)):null,mi=s.lodo!==''&&s.miles&&c.odo!==''?+s.lodo+ +s.miles-c.odo:null,due=(D1!==null&&D1<=0)||(mi!==null&&mi<=0);
  const every=[s.months?s.months+' months':'',s.miles?(+s.miles).toLocaleString()+' miles':''].filter(Boolean).join(' or ');
  return{due,p:Math.max(0,Math.min(1,D1===null&&mi===null?0:Math.min(D1===null?1:D1/(s.months*30.4),mi===null?1:mi/s.miles))),t:D1===null&&mi===null?(every?'Every '+every:'No schedule'):[D1===null?'':dueSay(D1),mi===null?'':mi<=0?'Over by '+(-mi).toLocaleString()+' miles':mi.toLocaleString()+' miles left'].filter(Boolean).join(', ')}}
-function appliance(a){show('care');const p=[a.brand,a.model&&'Model '+a.model,a.serial&&'Serial '+a.serial,a.part&&'Takes '+a.part,a.bought&&'Bought '+nice(a.bought),a.warranty&&(until(a.warranty)>=0?'Warranty until ':'Warranty ended ')+nice(a.warranty),a.note].filter(Boolean).join('. ');
+function appliance(a){csub='appl';show('care');const p=[a.brand,a.model&&'Model '+a.model,a.serial&&'Serial '+a.serial,a.part&&'Takes '+a.part,a.bought&&'Bought '+nice(a.bought),a.warranty&&(until(a.warranty)>=0?'Warranty until ':'Warranty ended ')+nice(a.warranty),a.note].filter(Boolean).join('. ');
  card(a.name,p||'No details yet.',[['Close',hide],['Edit',()=>edit('appl',a.id)],...(a.part?[['Add part to shopping list',()=>buy({s:a.part,st:prod(a.plink)?.st||'any',u:a.plink},true)]]:[]),...(data.owner&&!R('inv').some(x=>x.name===a.name&&x.model===a.model)?[['Add to home inventory',()=>edit('inv',null,{name:a.name,brand:a.brand,model:a.model,serial:a.serial,bought:a.bought,warranty:a.warranty,category:'Appliance',room:'Kitchen'})]]:[])])}
 const row=(kind,x,a,b,end='')=>`<div class="r"><button class="nm" data-k="${kind}" data-id="${esc(x.id)}"><b>${esc(a)}</b><small>${b}</small></button>${end}</div>`,link=(u,s)=>web(u)?`<a class="tx" target="_blank" rel="noopener" href="${esc(u)}">${s}</a>`:'',plusB=(k,s,x='')=>`<button class="line" data-k="${k}" ${x} style="margin-top:12px">${s}</button>`;
-function drawCare(){
+function drawCars(X){
  const cars=R('car'),A=R('appl').sort((a,b)=>a.name.localeCompare(b.name));
- $('v-care').innerHTML=cars.map(c=>`<section class="card"><div class="bar"><h2>${esc(c.name)}</h2><button class="tx" style="color:var(--key);font-weight:700" data-k="car" data-id="${esc(c.id)}">${c.odo!==''&&c.odo!=null?(+c.odo).toLocaleString()+' miles':'Add miles'}</button></div>`+R('svc').filter(s=>s.car===c.id).map(s=>{const t=svcState(s,c);return row('svc',s,s.name,`<span class="${t.due?'late':''}">${esc(t.t)}</span>${s.last?'. Last '+nice(s.last):''}`,`<button class="go" style="--p:${t.p*100}%" data-fix="${esc(s.id)}" aria-label="Log ${esc(s.name)}"><i>${PLUS}</i></button>`)}).join('')+plusB('svc','Add a service',`data-car="${esc(c.id)}"`)+(R('fix').some(f=>f.car===c.id)?`<details class="sm"><summary>Service history</summary>${R('fix').filter(f=>f.car===c.id).sort((a,b)=>a.date<b.date?1:-1).map(f=>row('fix',f,f.name,esc([nice(f.date),f.odo!==''&&(+f.odo).toLocaleString()+' miles',f.cost!==''&&cash(f.cost),f.note].filter(Boolean).join(', ')))).join('')}</details>`:'')+'</section>').join('')
- +`<section class="card"><h2>Vehicles</h2><p>${cars.length?'Tap the miles to update them.':'Add a car and it comes with a starter list like oil and tires. Check the timing against your manual.'}</p><button class="${cars.length?'line':'solid'}" data-k="car">Add a vehicle</button></section>`
- +`<section class="card"><h2>Appliances</h2>${A.map(a=>`<div class="r"><button class="nm" data-ap="${esc(a.id)}"><b>${esc(a.name)}</b><small>${esc([a.part&&'Takes '+a.part,a.model&&'Model '+a.model].filter(Boolean).join('. ')||'Tap to add details')}</small></button>${link(a.plink,'Buy part')}${link(a.manual,'Manual')}</div>`).join('')||'<p>Keep model numbers, filter sizes and manuals in one place.</p>'}<button class="${A.length?'line':'solid'}" data-k="appl" style="margin-top:12px">Add an appliance</button></section>`;
+ if(csub==='car')X.innerHTML=cars.map(c=>`<section class="card"><div class="bar"><h2>${esc(c.name)}</h2><button class="tx" style="color:var(--key);font-weight:700" data-k="car" data-id="${esc(c.id)}">${c.odo!==''&&c.odo!=null?(+c.odo).toLocaleString()+' miles':'Add miles'}</button></div>`+R('svc').filter(s=>s.car===c.id).map(s=>{const t=svcState(s,c);return row('svc',s,s.name,`<span class="${t.due?'late':''}">${esc(t.t)}</span>${s.last?'. Last '+nice(s.last):''}`,`<button class="go" style="--p:${t.p*100}%" data-fix="${esc(s.id)}" aria-label="Log ${esc(s.name)}"><i>${PLUS}</i></button>`)}).join('')+plusB('svc','Add a service',`data-car="${esc(c.id)}"`)+(R('fix').some(f=>f.car===c.id)?`<details class="sm"><summary>Service history</summary>${R('fix').filter(f=>f.car===c.id).sort((a,b)=>a.date<b.date?1:-1).map(f=>row('fix',f,f.name,esc([nice(f.date),f.odo!==''&&(+f.odo).toLocaleString()+' miles',f.cost!==''&&cash(f.cost),f.note].filter(Boolean).join(', ')))).join('')}</details>`:'')+'</section>').join('')
+ +`<section class="card"><h2>Vehicles</h2><p>${cars.length?'Tap the miles to update them.':'Add a car and it comes with a starter list like oil and tires. Check the timing against your manual.'}</p><button class="${cars.length?'line':'solid'}" data-k="car">Add a vehicle</button></section>`;
+ else X.innerHTML=`<section class="card"><h2>Appliances</h2>${A.map(a=>`<div class="r"><button class="nm" data-ap="${esc(a.id)}"><b>${esc(a.name)}</b><small>${esc([a.part&&'Takes '+a.part,a.model&&'Model '+a.model].filter(Boolean).join('. ')||'Tap to add details')}</small></button>${link(a.plink,'Buy part')}${link(a.manual,'Manual')}</div>`).join('')||'<p>Keep model numbers, filter sizes and manuals in one place.</p>'}<button class="${A.length?'line':'solid'}" data-k="appl" style="margin-top:12px">Add an appliance</button></section>`;
 }
+let csub='pet';
+const phone=n=>String(n||'').replace(/[^\d+]/g,''),call=n=>phone(n)?`<a class="tx" href="tel:${phone(n)}">Call</a>`:'',kv=(k,v)=>v?`<div class="kv"><b>${k}</b><p class="ln">${esc(v)}</p></div>`:'';
+const EMER=[['Water shutoff',''],['Breaker box',''],['Gas shutoff',''],['Vet',''],['Emergency vet',''],['Plumber',''],['Electrician',''],['Furnace repair',''],['Home insurance',''],['Poison Control','1-800-222-1222'],['ASPCA Animal Poison Control','1-888-426-4435']];
+const again=e=>e.next&&!R('plog').some(o=>o.pet===e.pet&&o.what===e.what&&(o.detail||'').toLowerCase()===(e.detail||'').toLowerCase()&&o.date>e.date);
+function drawCare(){
+ $('csubs').innerHTML=[['pet','Pets'],['bin','Bins'],['emer','Emergency'],['car','Cars'],['appl','Appliances']].map(([k,s])=>`<button class="line" data-csub="${k}" aria-pressed="${csub===k}">${s}</button>`).join('');
+ const X=$('care-x');$('cq').hidden=csub!=='bin';
+ if(csub==='car'||csub==='appl')return drawCars(X);
+ if(csub==='pet'){const P=R('pet').sort((a,b)=>(a.type||'~').localeCompare(b.type||'~')||a.name.localeCompare(b.name));
+  X.innerHTML=(data.owner&&P.length?`<section class="card"><h2>Going away?</h2><p>This link shows a sitter your pets' food, meds and notes, plus the emergency items you marked for sitters. They can't see or change anything else.</p><div class="bt"><button class="solid" data-sitlink>Copy sitter link</button><button class="line" data-sitsee>See what they see</button></div></section>`:'')
+  +P.map(p=>{const L=R('plog').filter(e=>e.pet===p.id).sort((a,b)=>a.date<b.date?1:-1),due=L.filter(again).sort((a,b)=>a.next<b.next?-1:1),w=L.find(e=>e.what==='Weight');
+   return`<section class="card"><div class="bar"><h2>${esc(p.name)}</h2><button class="tx" style="color:var(--key);font-weight:700" data-k="pet" data-id="${esc(p.id)}" aria-label="Edit ${esc(p.name)}">Edit</button></div><p style="margin-bottom:0">${esc([p.type,p.born&&'Born '+nice(p.born),w&&w.detail].filter(Boolean).join('. '))}</p>${due.slice(0,3).map(e=>{const d=until(e.next);return`<p class="${d<=0?'late':''}" style="margin:6px 0 0">${esc(e.detail||e.what)}: ${dueSay(d).toLowerCase()}</p>`}).join('')}${kv('Food',p.food)}${kv('Meds',p.meds)}${kv('Good to know',p.note)}${plusB('plog','Add vet visit, shot or weight',`data-pet="${esc(p.id)}"`)}${L.length?`<details class="sm"><summary>Records</summary>${L.map(e=>row('plog',e,e.detail||e.what,esc(e.what+', '+nice(e.date)+(e.next?'. Due again '+nice(e.next):'')))).join('')}</details>`:''}</section>`}).join('')+plusB('pet','Add a pet','','');}
+ if(csub==='bin'){const q=$('bq').value.trim().toLowerCase(),L=R('bin').sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})),M=q?L.filter(b=>q.split(/\s+/).every(w=>(b.name+' '+b.place+' '+b.items).toLowerCase().includes(w))):L;
+  X.innerHTML=(M.length?M.map(b=>`<section class="card"><div class="bar"><h2>${esc(b.name)}</h2><button class="tx" style="color:var(--key);font-weight:700" data-k="bin" data-id="${esc(b.id)}" aria-label="Edit ${esc(b.name)}">Edit</button></div><p style="margin-bottom:0">${esc(b.place||'No place yet')}</p><p class="ln" style="color:var(--ink)">${esc(b.items||'Nothing listed yet.')}</p></section>`).join(''):`<section class="card"><h2>${q?'Not in any bin':'No bins yet'}</h2><p style="margin-bottom:0">${q?'Try another word for it.':"Give each bin a number, list what's inside, and put a tag on the lid."}</p></section>`)+plusB('bin','Add a bin')}
+ if(csub==='emer'){const L=R('emer').sort((a,b)=>a.name.localeCompare(b.name)),has=new Set(L.map(e=>e.name.toLowerCase()));
+  X.innerHTML=`<section class="card"><h2>In danger? Call 911 first.</h2><div class="bt" style="margin-top:10px"><a class="solid" href="tel:911">Call 911</a></div></section><section class="card"><h2>At this house</h2>${L.map(e=>row('emer',e,e.name,`<span class="ln">${esc([e.detail,e.phone].filter(Boolean).join('\n')||'Tap to add details')}</span>`,call(e.phone))).join('')||'<p>Fill these in once so anyone home can find them fast.</p>'}${plusB('emer','Add your own')}</section>${EMER.some(e=>!has.has(e[0].toLowerCase()))?`<section class="card"><h2>Good ones to add</h2><div class="bt" style="margin-top:10px">${EMER.map((e,i)=>has.has(e[0].toLowerCase())?'':`<button class="line" data-em="${i}">${e[0]}</button>`).join('')}</div></section>`:''}`}
+}
+// ---- birthdays ----
+const nextB=b=>{const n=D(Date.now()),on=y=>new Date(y,b.month-1,Math.min(b.day,new Date(y,b.month,0).getDate())),y=on(n.getFullYear())>=n?n.getFullYear():n.getFullYear()+1;return{at:on(y),d:Math.round((on(y)-n)/864e5),turns:b.year?y-b.year:0}};
+const first=b=>/^(aunt|uncle|grandma|grandpa|great)\b/i.test(b.name)?b.name:b.name.split(' ')[0],wish=b=>b.msg||`Happy birthday, ${first(b)}! Hope you have a great day!`;
+function drawBdays(X){
+ const L=R('bday').map(b=>({b,...nextB(b)})).sort((a,b)=>a.d-b.d||a.b.name.localeCompare(b.b.name)),day=x=>x.at.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'}),inn=d=>d===0?'Today':d===1?'Tomorrow':'In '+d+' days';
+ const one=x=>row('bday',x.b,x.b.name,x.b.memorial?`Remembering. ${day(x)}${x.b.note?'. '+esc(x.b.note):''}`:`${x.d<=30?`<span class="${x.d===0?'late':''}">${inn(x.d)}</span>. `:''}${x.turns>0?'Turns '+x.turns+'. ':''}${day(x)}${x.b.gifts?'<br>Gift ideas: '+esc(x.b.gifts.replace(/\s*\n\s*/g,', ')):''}`,!x.b.memorial&&phone(x.b.phone)?`<a class="tx" href="sms:${phone(x.b.phone)}?body=${encodeURIComponent(wish(x.b))}" aria-label="Text ${esc(x.b.name)}">Text</a>`:'');
+ const soon=L.filter(x=>x.d<=30),rest=L.filter(x=>x.d>30),mon=[...new Set(rest.map(x=>x.at.toLocaleDateString([],{month:'long',year:'numeric'})))],need=L.filter(x=>!x.b.memorial&&!phone(x.b.phone)).length;
+ X.innerHTML=`<section class="card"><h2>Next 30 days</h2>${soon.map(one).join('')||'<p>No birthdays in the next 30 days.</p>'}${need?`<p style="margin:12px 0 0">Tap a name to add a phone number, and a Text button shows up with your message ready to send.</p>`:''}${plusB('bday','Add a birthday')}</section>`+mon.map(m=>`<section class="card"><h2>${m}</h2>${rest.filter(x=>x.at.toLocaleDateString([],{month:'long',year:'numeric'})===m).map(one).join('')}</section>`).join('');
+}
+// ---- what a pet sitter sees ----
+function drawSit(r){for(const v of['start','home','shop','care','hist','me','more'])$('v-'+v).hidden=true;$('nav').hidden=true;$('v-sit').hidden=false;$('day').textContent='Pet care';$('sub').textContent='Food, meds and who to call.';
+ $('v-sit').innerHTML=(data?'<button class="line" data-v="care" style="width:100%;margin-bottom:12px">Back to your tracker</button>':'')+r.pets.map(p=>`<section class="card"><h2>${esc(p.name)}</h2><p style="margin-bottom:0">${esc(p.type)}</p>${kv('Food',p.food)}${kv('Meds',p.meds)}${kv('Good to know',p.note)}${kv('Vet',p.vet)}</section>`).join('')+(r.contacts.length?`<section class="card"><h2>Who to call and where things are</h2>${r.contacts.map(c=>`<div class="r"><div class="nm"><b>${esc(c.name)}</b><small class="ln">${esc([c.detail,c.phone].filter(Boolean).join('\n'))}</small></div>${call(c.phone)}</div>`).join('')}</section>`:'')}
+async function sitter(h){let v='';try{v=decodeURIComponent(h.split('#sitter=')[1])}catch{}const[url,k]=v.split('|');sitting=true;draw();$('v-start').hidden=true;$('day').textContent='Pet care';$('sub').textContent='Loading…';try{if(!/^https:\/\/script\.google\.com\/(a\/)?macros\/.+\/exec$/.test(url||''))throw 0;const r=await(await fetch(url,{method:'POST',body:JSON.stringify({key:k})})).json();if(!r.sitter)throw 1;drawSit(r)}catch(e){$('sub').textContent=e===1?'This link was turned off. Ask for a new one.':"Can't load this right now. Check your connection and open the link again."}}
 function drawMoney(){
- $('subs').innerHTML=[['me','Me'],['bill','Bills'],['inv','Inventory']].map(([k,s])=>`<button class="line" data-sub="${k}" aria-pressed="${sub===k}">${s}</button>`).join('');$('sub-me').hidden=sub!=='me';
+ $('subs').innerHTML=[['me','Me'],['bill','Bills'],['bday','Birthdays'],['inv','Inventory']].map(([k,s])=>`<button class="line" data-sub="${k}" aria-pressed="${sub===k}">${s}</button>`).join('');$('sub-me').hidden=sub!=='me';
  const now=new Date(),mon=today().slice(0,7),X=$('sub-x');if(sub==='me'){X.innerHTML='';return}
  if(sub==='bill'){const B=R('bill').sort((a,b)=>a.next<b.next?-1:1),P=R('pay').sort((a,b)=>b.when-a.when),soon=B.filter(b=>until(b.next)<=30),tot=L=>L.reduce((s,b)=>s+ +(b.amount||0),0);
   X.innerHTML=`<section class="card"><h2>Next 30 days</h2><div class="big">${cash(tot(soon))}</div><p>${soon.some(b=>b.auto)?cash(tot(soon.filter(b=>b.auto)))+' comes out by itself. ':''}${cash(P.filter(p=>key(new Date(p.when)).startsWith(mon)).reduce((s,p)=>s+ +(p.amount||0),0))} paid this month</p>${B.map(b=>{const d=until(b.next);return row('bill',b,b.name,`<span class="${d<=0&&!b.auto?'late':''}">${b.auto?outSay(d):dueSay(d)}</span>, ${nice(b.next)}${b.amount!==''?'. '+cash(b.amount):''}`,b.auto?'<small>Autopay</small>':link(b.link,'Pay')+`<button class="tx" data-pay="${esc(b.id)}" aria-label="Mark ${esc(b.name)} paid">Paid</button>`)}).join('')}${plusB('bill','Add a bill')}</section>`+(P.length?`<section class="card"><details><summary>Paid</summary>${P.slice(0,60).map(p=>row('pay',p,p.name,new Date(p.when).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'})+(p.id.startsWith('auto-')?', autopay':''),`<b>${cash(p.amount)}</b>`)).join('')}</details></section>`:'')}
- if(sub==='inv')drawInv(X);
+ if(sub==='inv')drawInv(X);if(sub==='bday')drawBdays(X);
 }
 
 // ---- tags: ?log=name ----
 const slug=(w,n)=>w.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'n'+(n+1),BASE=location.origin+location.pathname.replace(/index\.html$/,'');
 function runTag({n,t}){
- const priv=/^(remember|bills|inventory|shots)$/.test(n)||KIND[n];
+ const priv=/^(remember|bills|inventory|shots|birthdays)$/.test(n)||KIND[n];
  if(priv&&!data.owner){show('me');card('This tag is private','Open the private view with the passcode, then tap the tag again.');return}
  if(n==='bills'){sub='bill';hide();return show('me')}
+ if(n==='birthdays'){sub='bday';hide();return show('me')}
+ if(n==='emergency'){csub='emer';hide();return show('care')}
+ if(n==='pets'){csub='pet';hide();return show('care')}
+ if(n.startsWith('bin-')){const b=R('bin').find(b=>'bin-'+b.id===n);csub='bin';$('bq').value='';show('care');return b?card(b.name,(b.items||'Nothing listed yet.')+(b.place?' Goes in: '+b.place+'.':''),[['Close',hide],['Edit',()=>edit('bin',b.id)]]):card('No bin for this tag','It may have been removed.')}
  if(n==='inventory'){sub='inv';hide();return show('me')}
  if(n==='shots')return shared();
  if(n.startsWith('appl-')){const a=R('appl').find(a=>'appl-'+a.id===n);return a?appliance(a):card('No appliance for this tag','It may have been removed.')}
- if(n.startsWith('car-')){const c=R('car').find(c=>'car-'+c.id===n);show('care');hide();return c?edit('car',c.id):card('No vehicle for this tag','It may have been removed.')}
+ if(n.startsWith('car-')){const c=R('car').find(c=>'car-'+c.id===n);csub='car';show('care');hide();return c?edit('car',c.id):card('No vehicle for this tag','It may have been removed.')}
  if(priv){sub='me';show('me');if(KIND[n])$('nk').value=n;card('What should you remember?','Type it below and tap Add.');$('nt').focus();return}
  if(n==='buy'){show('shop');$('si').focus();return}
  if(n.startsWith('buy-')){show('shop');const g=data.regs[n.slice(4)];return g&&!g.gone?buy(g,true):card('No item for this tag','It may have been removed from your regulars.')}
@@ -281,10 +325,11 @@ function group(L,E){const cats=[...new Set(L.map(i=>i.cat||'Other'))];return cat
  return`<div class="r">${nm(`<span class="${tone?'late':''}">${s.s}</span>. ${esc(ago(s.l?.t)+by(s.l))}`)}<button class="go ${s.full?'full':''}" style="--p:${s.p*100}%" data-l="${esc(i.id)}" aria-label="Log ${esc(i.name)}"><i>${s.full?CHECK:i.n>1&&i.per!=='days'&&s.c?s.c+'/'+i.n:PLUS}</i></button></div>`}).join('')+'</section>').join('')}
 function show(v){view=v;draw();if($('hit').hidden)scrollTo(0,0)}
 function draw(){
+ if(sitting)return;$('v-sit').hidden=true;
  const on=!!(cfg.url||demo),now=new Date();for(const v of['home','shop','care','hist','me','more'])$('v-'+v).hidden=!on||!data||view!==v;$('v-start').hidden=on;$('nav').hidden=!on;
  $('day').textContent=on?now.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'}):'Home Tracker';
  if(!on){$('sub').textContent='One tap to log it, for everyone at home.';return}
- $('nav').innerHTML=[['home','Home'],['shop','Shopping'],['care','Upkeep'],['me','Private'],['more','More']].map(([v,s])=>`<button data-v="${v}" ${v===view?'aria-current="page"':''}>${svg(I[v])}${s}</button>`).join('');
+ $('nav').innerHTML=[['home','Home'],['shop','Shopping'],['care','House'],['me','Private'],['more','More']].map(([v,s])=>`<button data-v="${v}" ${v===view?'aria-current="page"':''}>${svg(I[v])}${s}</button>`).join('');
  if(!data){$('sub').textContent=problem||'Loading your list…';return}
  const f=document.activeElement?.closest?.('[data-l],[data-o]'),fk=f&&[f.dataset.l?'l':'o',f.dataset.l||f.dataset.o,f.dataset.w];
  const E=ents(),all=items(),H=all.filter(i=>!i.priv),M=all.filter(i=>i.priv);
@@ -308,8 +353,9 @@ function draw(){
  else{$('sub-x').innerHTML=$('mineItems').innerHTML=$('nl').innerHTML=''}
  // more
  const T=[['Shopping list','buy']];for(const g of G){T.push(['Shopping list: '+g.s,'buy-'+g.id]);const p=prod(g.u);if(p)T.push([g.s+', straight to '+STORE[p.st]+' cart',cart(p.st,[p.id])])}
+ T.push(['Emergency page','emergency'],['Pet pages','pets']);for(const b of R('bin'))T.push(['Bin: '+b.name,'bin-'+b.id]);
  for(const a of R('appl'))T.push([a.name+' details','appl-'+a.id]);for(const c of R('car'))T.push([c.name+', update miles','car-'+c.id]);
- if(data.owner)T.unshift(['Bills','bills'],['Home inventory','inventory'],["Don't forget list",'remember'],['Text someone','text'],['Call someone','call'],['Idea','idea']);
+ if(data.owner)T.unshift(['Bills','bills'],['Home inventory','inventory'],['Birthdays','birthdays'],["Don't forget list",'remember'],['Text someone','text'],['Call someone','call'],['Idea','idea']);
  for(const i of all){T.push([i.name+(i.who.length?', asks which one':''),i.id]);i.who.forEach((w,k)=>T.push([nameOf(i,w),i.id+'-'+slug(w,k)]))}
  $('tl').innerHTML=T.map(([a,b])=>`<div class="r"><div class="nm"><b>${esc(a)}</b></div><button class="tx" data-c="${esc(b)}" aria-label="Copy link for ${esc(a)}">Copy</button></div>`).join('');
  const has=new Set(all.map(i=>i.name.toLowerCase()));$('ideas').innerHTML=IDEAS.map((x,n)=>has.has(x[0].toLowerCase())?'':`<button class="line" data-i="${n}">${x[0]}</button>`).join('')+'<button class="solid" data-new>Make your own</button>';
@@ -325,7 +371,7 @@ const copy=(u,b,s)=>navigator.clipboard.writeText(u).then(()=>{b.textContent='Co
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if('x'in d)return b.closest('dialog').close();if(d.v){hide();return show(d.v)}if(!data)return;
- if(d.k)return edit(d.k,d.id,d.car?{car:d.car}:{});if(d.sub){sub=d.sub;return draw()}if(d.pay)return pay(data.recs.bill[d.pay]);if('shot'in d)return $('shot').click();if('ph'in d)return $('shot2').click();if(d.look)return lookAt(d.look);if('print'in d)return printInv();if(d.ff)return edit('inv',null,found.find(v=>v.f===d.ff));if(d.fs){keepFound(found.find(v=>v.f===d.fs));return toast('Saved')}if(d.fx){found=found.filter(v=>v.f!==d.fx);return draw()}if('fall'in d){const L=found.filter(v=>v.name);L.forEach(keepFound);hide();return toast(L.length+' items saved')}if(d.ap)return appliance(data.recs.appl[d.ap]);if(d.fix){const s=data.recs.svc[d.fix];return edit('fix',null,{svc:s.id,car:s.car,name:s.name,odo:data.recs.car[s.car]?.odo??''})}
+ if(d.k)return edit(d.k,d.id,d.car?{car:d.car}:d.pet?{pet:d.pet}:{});if(d.csub){csub=d.csub;return draw()}if(d.em){const e=EMER[d.em];return edit('emer',null,{name:e[0],phone:e[1]})}if('sitlink'in d)return data.sitter&&cfg.url?copy(BASE+'#sitter='+encodeURIComponent(cfg.url+'|'+data.sitter),b,'Copy sitter link'):toast(demo?'Connect your phone first.':'Run setup in your Sheet again to turn this on.');if('sitsee'in d){scrollTo(0,0);return drawSit({pets:R('pet').sort((a,b)=>a.name.localeCompare(b.name)),contacts:R('emer').filter(e=>e.sit)})}if(d.sub){sub=d.sub;return draw()}if(d.pay)return pay(data.recs.bill[d.pay]);if('shot'in d)return $('shot').click();if('ph'in d)return $('shot2').click();if(d.look)return lookAt(d.look);if('print'in d)return printInv();if(d.ff)return edit('inv',null,found.find(v=>v.f===d.ff));if(d.fs){keepFound(found.find(v=>v.f===d.fs));return toast('Saved')}if(d.fx){found=found.filter(v=>v.f!==d.fx);return draw()}if('fall'in d){const L=found.filter(v=>v.name);L.forEach(keepFound);hide();return toast(L.length+' items saved')}if(d.ap)return appliance(data.recs.appl[d.ap]);if(d.fix){const s=data.recs.svc[d.fix];return edit('fix',null,{svc:s.id,car:s.car,name:s.name,odo:data.recs.car[s.car]?.odo??''})}
  if(d.l){const i=data.items.find(i=>i.id===d.l);if(i)tryLog(i,d.w?i.who[d.w]:'',Date.now(),false)}
  else if(d.o)open(data.items.find(i=>i.id===d.o));
  else if('new'in d)open(null);
@@ -361,13 +407,19 @@ $('demo').onclick=()=>{demo=true;const d=864e5,n=Date.now(),L=[['a1','Litter box
  const day=k=>key(plus(new Date(),k)),put=(k,L)=>data.recs[k]=Object.fromEntries(L.map((v,i)=>[k+i,{id:k+i,...v}]));
  put('bill',[{name:'Electric',amount:142.5,next:day(-1),day:15,every:'month',auto:false,link:'',note:''},{name:'Internet',amount:70,next:day(6),day:5,every:'month',auto:true,link:'',note:''},{name:'Car insurance',amount:410,next:day(41),day:1,every:'half',auto:false,link:'',note:''}]);put('pay',[{bill:'bill1',name:'Internet',amount:70,when:n-3*d}]);
  put('inv',[{name:'Table saw',category:'Tool',room:'Garage',brand:'Sample',model:'TS-10',serial:'A12345',price:649,bought:day(-400),store:'Hardware store',warranty:'',note:'',photos:'x'},{name:'65 inch TV',category:'Electronics',room:'Living room',brand:'Sample',model:'Q65',serial:'',price:899.99,bought:day(-90),store:'',warranty:'',note:'',photos:''},{name:'Laptop',category:'Electronics',room:'Living room',brand:'Sample',model:'Air 13',serial:'C02X',price:1099,bought:'',store:'',warranty:'',note:'',photos:'x'}]);
+ const bd=k=>{const x=plus(new Date(),k);return{month:x.getMonth()+1,day:x.getDate()}};
+ put('bday',[{name:'Sam Lee',...bd(0),year:1990,phone:'5550100',msg:'',gifts:'',memorial:false,note:''},{name:'Aunt Jo',...bd(9),year:1965,phone:'',msg:'',gifts:'Garden gloves\nCandle',memorial:false,note:''},{name:'Grandpa Al',...bd(20),year:1931,phone:'',msg:'',gifts:'',memorial:true,note:'1931 to 2015'},{name:'Kim',...bd(55),year:'',phone:'5550101',msg:'',gifts:'',memorial:false,note:''}]);
+ put('pet',[{name:'Rex',type:'Dog',born:'',food:'2 cups, morning and night',meds:'',vet:'Oak Street Vet',chip:'',note:'Pulls on the leash.'},{name:'Whiskers',type:'Cat',born:'',food:'Half a cup, morning and night',meds:'1 pill with breakfast',vet:'Oak Street Vet',chip:'',note:''}]);put('plog',[{pet:'pet0',what:'Shot',date:day(-360),detail:'Rabies',next:day(5)},{pet:'pet0',what:'Weight',date:day(-30),detail:'62 pounds',next:''}]);
+ put('bin',[{name:'Bin 1',place:'Garage, top shelf',items:'Christmas lights\nTree skirt\nStockings'},{name:'Bin 2',place:'Basement',items:'Camping stove\nTent'}]);put('emer',[{name:'Water shutoff',detail:'Basement, left of the water heater. Turn right to close.',phone:'',sit:true},{name:'Oak Street Vet',detail:'Open until 6',phone:'5550199',sit:true}]);
  put('car',[{name:'SUV',odo:82100}]);put('svc',[{car:'car0',name:'Oil change',months:6,miles:5000,last:day(-150),lodo:77600},{car:'car0',name:'Tire rotation',months:6,miles:6000,last:day(-190),lodo:76900},{car:'car0',name:'Registration',months:12,miles:'',last:'',lodo:''}]);
  put('appl',[{name:'Fridge',brand:'Sample',model:'RF-1000',serial:'',part:'Filter A1',plink:'',bought:'',warranty:'',manual:'',note:''},{name:'Furnace',brand:'',model:'',serial:'',part:'16x25x1 filter',plink:'',bought:'',warranty:'',manual:'',note:''}]);draw()};
 
 // ---- start ----
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cfg.url){draw();sync()}});addEventListener('online',()=>cfg.url&&sync());
-setInterval(()=>{if(document.hidden||!data)return;const a=document.activeElement;if(!/^(INPUT|SELECT)$/.test(a?.tagName))draw();if(cfg.url)sync()},60000);
-if(location.hash.startsWith('#setup=')){const h=location.hash;history.replaceState(null,'',BASE);connect(h)}
+setInterval(()=>{if(document.hidden||!data)return;const a=document.activeElement;if(!/^(INPUT|SELECT|TEXTAREA)$/.test(a?.tagName))draw();if(cfg.url)sync()},60000);
+$('bq').oninput=drawCare;addEventListener('hashchange',()=>{if(/^#(setup|sitter)=/.test(location.hash))location.reload()});
+if(location.hash.startsWith('#sitter='))sitter(location.hash);
+else if(location.hash.startsWith('#setup=')){const h=location.hash;history.replaceState(null,'',BASE);connect(h)}
 else{if(cfg.url){const d=store('hd');if(d){data={...blank(),...d};queue.forEach(merge)}}draw();if(new URLSearchParams(location.search).get('log'))readTag();else if(cfg.url)sync()}
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }

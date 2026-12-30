@@ -5,6 +5,7 @@
 const SITE = 'https://alliekeesee.github.io/home-tracker/';
 const FIRST_ITEMS = [];
 const FIRST_LOG = [];
+const FIRST_RECS = {};
 const TABS = {
   Log: ['id', 'when', 'item', 'name', 'which', 'by', 'removed'],
   Items: ['id', 'name', 'category', 'number', 'per', 'askFirst', 'private', 'names', 'order', 'removed'],
@@ -12,11 +13,16 @@ const TABS = {
   Regulars: ['id', 'name', 'store', 'link', 'removed'],
 };
 const WORK = '_work';
-// Everything else the page keeps. s text, n number, d date, t time, b yes or no, u link. priv: only in the private view
+// Everything else the page keeps. s text, n number, d date, t time, b yes or no, u link, l long text. priv: only in the private view
 const REC = {
   bill: { tab: 'Bills', priv: true, f: { name: 's', amount: 'n', next: 'd', day: 'n', every: 's', auto: 'b', link: 'u', note: 's' } },
   pay: { tab: 'Bill payments', priv: true, f: { bill: 's', name: 's', amount: 'n', when: 't' } },
   inv: { tab: 'Home inventory', priv: true, f: { name: 's', category: 's', room: 's', brand: 's', model: 's', serial: 's', price: 'n', bought: 'd', store: 's', warranty: 'd', note: 's', photos: 's' } },
+  bday: { tab: 'Birthdays', priv: true, f: { name: 's', month: 'n', day: 'n', year: 'n', phone: 's', msg: 's', gifts: 'l', memorial: 'b', note: 's' } },
+  pet: { tab: 'Pets', f: { name: 's', type: 's', born: 'd', food: 'l', meds: 'l', vet: 's', chip: 's', note: 'l' } },
+  plog: { tab: 'Pet records', f: { pet: 's', what: 's', date: 'd', detail: 's', next: 'd' } },
+  bin: { tab: 'Storage bins', f: { name: 's', place: 's', items: 'l' } },
+  emer: { tab: 'Emergency', f: { name: 's', detail: 'l', phone: 's', sit: 'b' } },
   car: { tab: 'Vehicles', f: { name: 's', odo: 'n' } },
   svc: { tab: 'Car care', f: { car: 's', name: 's', months: 'n', miles: 'n', last: 'd', lodo: 'n' } },
   fix: { tab: 'Car history', f: { car: 's', svc: 's', name: 's', date: 'd', odo: 'n', cost: 'n', note: 's' } },
@@ -35,6 +41,8 @@ function setup() {
     if (name === 'Log') sh.getRange('B2:B').setNumberFormat('ddd, mmm d, yyyy h:mm am/pm');
     if (name === 'Lists') sh.getRange('G2:H').setNumberFormat('ddd, mmm d, yyyy h:mm am/pm');
     if (name === 'Items' && FIRST_ITEMS.length) sh.getRange(2, 1, FIRST_ITEMS.length, FIRST_ITEMS[0].length).setValues(FIRST_ITEMS);
+    const kind = Object.keys(REC).find(k => REC[k].tab === name), first = kind && FIRST_RECS[kind];
+    if (first) sh.getRange(2, 1, first.length, first[0].length).setValues(first);
     if (name === 'Log' && FIRST_LOG.length) {
       const names = Object.fromEntries(FIRST_ITEMS.map(r => [r[0], r[1]]));
       sh.getRange(2, 1, FIRST_LOG.length, 7).setValues(FIRST_LOG.map(([id, t, item]) => [id, new Date(t), item, names[item] || item, '', '', false]));
@@ -66,6 +74,11 @@ function setup() {
     st.getRange('B10').setNumberFormat('@');
     st.getRange('A10').setValues([['Gemini key, so screenshots can be read (optional)']]).setFontWeight('bold');
   }
+  if (!st.getRange('A11').getValue()) {
+    st.getRange('B11').setNumberFormat('@');
+    st.getRange('A11:B11').setValues([['Pet sitter code (change it to shut off old sitter links)', Utilities.getUuid().replace(/-/g, '').slice(0, 20)]]);
+    st.getRange('A11').setFontWeight('bold');
+  }
   photoFolder();
   if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'everyHour')) ScriptApp.newTrigger('everyHour').timeBased().everyHours(1).create();
   const blank = ss.getSheetByName('Sheet1');
@@ -78,6 +91,8 @@ function doPost(e) {
   let b;
   try { b = JSON.parse(e.postData.contents); } catch (err) { return out({ ok: false, error: 'bad' }); }
   const ss = SpreadsheetApp.getActive(), [[code], [pass]] = ss.getSheetByName('Setup').getRange('B2:B3').getDisplayValues();
+  const sitter = sitterCode(ss);
+  if (sitter && String(b.key || '') === sitter) return out(sitterView(ss)); // look only: nothing can be logged with it
   if (!code || String(b.key || '') !== code.trim()) return out({ ok: false, error: 'key' });
   let owner = false;
   if (b.pass) { // 8 wrong tries lock the private view for 15 minutes
@@ -110,7 +125,16 @@ const ms = v => v instanceof Date ? v.getTime() : 0;
 const yes = v => v === true || String(v).toUpperCase() === 'TRUE';
 const time = v => { const n = Number(v); return n > 0 && n < Date.now() + 3e5 ? new Date(n) : null; };
 
+// What a pet sitter's link shows: food, meds and notes for each pet, and the contacts marked for sitters
+function sitterCode(ss) { return String(ss.getSheetByName('Setup').getRange('B11').getDisplayValue()).trim(); }
+function sitterView(ss) {
+  return { ok: true, sitter: true,
+    pets: records(ss, 'pet').map(p => ({ name: p.name, type: p.type, food: p.food, meds: p.meds, vet: p.vet, note: p.note })),
+    contacts: records(ss, 'emer').filter(e => e.sit).map(e => ({ name: e.name, detail: e.detail, phone: e.phone })) };
+}
+
 function clean(type, v) {
+  if (type === 'l') return words(v, 2000);
   if (type === 'n') { const n = Number(v); return v === '' || v == null || !isFinite(n) ? '' : n; }
   if (type === 'd') return /^\d{4}-\d\d-\d\d$/.test(v || '') ? "'" + v : '';
   if (type === 't') return time(v) || '';
@@ -188,7 +212,7 @@ function read(ss, owner) {
   const regs = rows(ss, 'Regulars').filter(r => !yes(r.removed)).map(r => ({ id: String(r.id), s: String(r.name), st: String(r.store), u: String(r.link) }));
   const recs = {};
   for (const k in REC) if (owner || !REC[k].priv) recs[k] = records(ss, k);
-  return { items: items, log: log, old: old, lists: lists, regs: regs, recs: recs };
+  return { items: items, log: log, old: old, lists: lists, regs: regs, recs: recs, sitter: owner ? sitterCode(ss) : '' };
 }
 
 // ---- Inventory photos: kept in a private folder in your Google Drive ----
@@ -304,6 +328,13 @@ function morningText(ss) {
     if (i.who.length) i.who.forEach(w => { const t = last[i.id + '|' + w]; if (t) { const d = i.n - (today - dayOf(t)); if (d <= 0) chores.push(i.name + ', ' + w + ': ' + when(d)); } });
     else { const t = Math.max(0, ...Object.keys(last).filter(k => k.split('|')[0] === i.id).map(k => last[k])); if (t) { const d = i.n - (today - dayOf(t)); if (d <= 0) chores.push(i.name + ': ' + when(d)); } }
   }
+  const y = Number(Utilities.formatDate(new Date(), tz, 'yyyy')), bdays = all.recs.bday.map(b => {
+    const on = yr => Date.UTC(yr, b.month - 1, Math.min(b.day, new Date(Date.UTC(yr, b.month, 0)).getUTCDate())) / 864e5;
+    const yr = on(y) >= today ? y : y + 1;
+    return { b: b, d: on(yr) - today, turns: b.year ? yr - b.year : 0 };
+  }).sort((a, b) => a.d - b.d);
+  add('BIRTHDAYS', bdays.filter(x => !x.b.memorial && x.d <= 7).map(x => x.b.name + (x.turns > 0 ? ' turns ' + x.turns : '') + ': ' + (x.d === 0 ? 'TODAY' : x.d === 1 ? 'tomorrow' : 'in ' + x.d + ' days') + (x.b.gifts ? '. Gift ideas: ' + x.b.gifts.replace(/\s*\n\s*/g, ', ') : '')));
+  add('REMEMBERING', bdays.filter(x => x.b.memorial && x.d === 0).map(x => x.b.name + (x.b.note ? ', ' + x.b.note : '')));
   add('COMING OUT OF YOUR ACCOUNT', all.recs.bill.filter(b => b.auto && b.next && num(b.next) - today <= 3).sort((a, b) => a.next < b.next ? -1 : 1).map(b => { const d = num(b.next) - today; return b.name + (b.amount === '' ? '' : ' $' + Number(b.amount).toFixed(2)) + ': ' + (d < 0 ? 'came out' : d === 0 ? 'today' : d === 1 ? 'tomorrow' : 'in ' + d + ' days'); }));
   add('BILLS TO PAY', all.recs.bill.filter(b => !b.auto && b.next && num(b.next) - today <= 7).sort((a, b) => a.next < b.next ? -1 : 1).map(b => b.name + (b.amount === '' ? '' : ' $' + Number(b.amount).toFixed(2)) + ': ' + when(num(b.next) - today)));
   add('AROUND THE HOUSE', chores);
@@ -315,6 +346,10 @@ function morningText(ss) {
     if (s.lodo !== '' && s.miles && car.odo !== '') m = Number(s.lodo) + Number(s.miles) - Number(car.odo);
     const say = [d !== null && d <= 14 ? when(d) : '', m !== null && m <= 500 ? (m <= 0 ? 'over by ' + -m + ' miles' : m + ' miles left') : ''].filter(String);
     return say.length ? car.name + ', ' + s.name + ': ' + say.join(', ') : null;
+  }).filter(Boolean));
+  add('PETS', all.recs.plog.filter(e => e.next && num(e.next) - today <= 14 && !all.recs.plog.some(o => o.pet === e.pet && o.what === e.what && o.detail.toLowerCase() === e.detail.toLowerCase() && o.date > e.date)).map(e => {
+    const pet = all.recs.pet.find(q => q.id === e.pet);
+    return pet ? pet.name + ', ' + (e.detail || e.what) + ': ' + when(num(e.next) - today) : null;
   }).filter(Boolean));
   add("DON'T FORGET", all.lists.filter(l => l.k !== 'buy' && !l.done).map(l => ({ text: 'Text: ', call: 'Call: ' }[l.k] || '') + l.s));
   add('SHOPPING LIST', all.lists.filter(l => l.k === 'buy' && !l.done).map(l => l.s));

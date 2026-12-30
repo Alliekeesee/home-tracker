@@ -1,6 +1,6 @@
 # Home Tracker
 
-A one-tap household tracker with NFC tag links, a shopping list, car care and appliance details, plus a private view for bills and a home inventory with photos. A morning email lists what is due. The page is hosted here on GitHub Pages. Everything it logs is saved in a Google Sheet, never in this repository.
+A one-tap household tracker with NFC tag links, a shopping list, pet pages with a sitter link, storage bins, an emergency page, car care and appliances, plus a private view for bills, birthdays and a home inventory with photos. A morning email lists what is due. The page is hosted here on GitHub Pages. Everything it logs is saved in a Google Sheet, never in this repository.
 
 ## Set up
 
