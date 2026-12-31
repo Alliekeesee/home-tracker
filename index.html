@@ -73,7 +73,7 @@ dialog{border:0;border-radius:20px;background:var(--card);color:var(--ink);width
 <div id="v-more" hidden>
 <div class="card"><h2>This phone</h2><label for="me">Who uses it<input id="me" maxlength="24" autocomplete="off" placeholder="Name shown on what's logged"></label></div>
 <div class="card"><h2>Notifications</h2><p id="pushp"></p><div class="bt"><button class="solid" id="pon">Turn on notifications</button><button class="line" id="ptest" hidden>Send a test</button><button class="line" id="poff" hidden>Turn off</button></div></div>
-<div class="card"><details><summary>NFC tag links</summary><p>Copy a link. In NFC Tools choose Write, Add a record, URL, paste it, then hold the tag to your phone.</p><div id="tl"></div></details></div>
+<div class="card"><details><summary>NFC tag links</summary><p>Copy a link. In NFC Tools choose Write, Add a record, URL, paste it, then hold the tag to your phone.</p><div id="tl"></div><label for="tq">Need a different one?<input id="tq" type="search" autocomplete="off" placeholder="Type a name, like vacuum"></label><div id="tr"></div></details></div>
 <div class="card"><details><summary>More to track</summary><p>Tap one to add it, or make your own.</p><div class="bt" id="ideas"></div></details></div>
 <div class="card"><details><summary>Add another phone</summary><p>Send this link to someone in your house. It opens household items only. Anyone who has it can see and log them.</p><button class="solid" id="inv">Copy setup link</button></details></div>
 <button class="line" id="off" style="width:100%">Disconnect this phone</button></div>
@@ -514,8 +514,8 @@ function draw(){
  for(const a of R('appl'))T.push([a.name+' details','appl-'+a.id]);for(const c of R('car'))T.push([c.name+', update miles','car-'+c.id]);
  if(data.owner)for(const b of R('bill').filter(isSub))T.push([b.name+', used it','used-'+b.id]);if(data.owner)T.unshift(["Bubbl'r, one tap",'bubblr'],['Caffeine, asks which drink','caffeine'],["Bubbl'r restock",'stash'],['Mood and energy','mood'],['I cried','cried'],['Food, take a photo','food'],['Subscriptions','subscriptions'],['Bills','bills'],['Home inventory','inventory'],['Birthdays','birthdays'],['One good thing','good'],["Don't forget list",'remember'],['Text someone','text'],['Call someone','call'],['Idea','idea']);
  for(const i of all){T.push([i.name+(sizes(i)?', asks which size':i.who.length?', asks which one':''),i.id]);kinds(i).forEach((w,k)=>T.push([nameOf(i,w),i.id+'-'+slug(bare(w),k)]))}
- const START=new Set(['tell','potty','buy','feed','litter','mail',...all.filter(i=>i.care&&!i.who.length).map(i=>i.id),...(data.owner?['bubblr','water','mood']:[])]),tl1=([a,b])=>`<div class="r"><div class="nm"><b>${esc(a)}</b></div><button class="tx" data-c="${esc(b)}" aria-label="Copy link for ${esc(a)}">Copy</button></div>`,top=T.filter(x=>START.has(x[1])),rest=T.filter(x=>!START.has(x[1])),wide=$('tlm')?.open;
- $('tl').innerHTML=(top.length?'<h3 style="margin-top:0">Good ones to start with</h3>'+top.map(tl1).join(''):'')+(rest.length?`<details class="sm" id="tlm" ${wide?'open':''}><summary>Every other link (${rest.length})</summary>${rest.map(tl1).join('')}</details>`:'');
+ const START=new Set(['tell','potty','buy','feed','litter','mail',...all.filter(i=>i.care&&!i.who.length).map(i=>i.id),...(data.owner?['bubblr','water','mood']:[])]),tl1=([a,b])=>`<div class="r"><div class="nm"><b>${esc(a)}</b></div><button class="tx" data-c="${esc(b)}" aria-label="Copy link for ${esc(a)}">Copy</button></div>`,top=T.filter(x=>START.has(x[1])),rest=T.filter(x=>!START.has(x[1])),tq=$('tq').value.trim().toLowerCase(),hit=tq?rest.filter(x=>x[0].toLowerCase().includes(tq)).slice(0,6):[];
+ $('tl').innerHTML=top.map(tl1).join('');$('tr').innerHTML=tq?hit.map(tl1).join('')||'<p style="margin-top:8px">Nothing by that name.</p>':'';
  const has=new Set(all.map(i=>i.name.toLowerCase()));$('ideas').innerHTML=IDEAS.map((x,n)=>has.has(x[0].toLowerCase())?'':`<button class="line" data-i="${n}">${x[0]}</button>`).join('')+'<button class="solid" data-new>Make your own</button>';
  if(fk)[...document.querySelectorAll(`[data-${fk[0]}]`)].find(b=>b.dataset[fk[0]]===fk[1]&&b.dataset.w===fk[2])?.focus({preventScroll:true});
  if($('dlg').open&&cur?.id)histOf(E);
@@ -677,7 +677,7 @@ $('poff').onclick=async()=>{try{await ask({a:'sub',id:cfg.pid,off:true});const g
 // ---- start ----
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cfg.url){draw();sync()}});addEventListener('online',()=>cfg.url&&sync());
 setInterval(()=>{if(document.hidden||!data)return;const a=document.activeElement;if(!/^(INPUT|SELECT|TEXTAREA)$/.test(a?.tagName))draw();if(cfg.url)sync()},60000);
-$('bq').oninput=drawCare;addEventListener('hashchange',()=>{if(/^#(setup|sitter)=/.test(location.hash))location.reload()});
+$('bq').oninput=drawCare;$('tq').oninput=draw;addEventListener('hashchange',()=>{if(/^#(setup|sitter)=/.test(location.hash))location.reload()});
 if(location.hash.startsWith('#sitter='))sitter(location.hash);
 else if(location.hash.startsWith('#setup=')){const h=location.hash;history.replaceState(null,'',BASE);connect(h)}
 else{if(cfg.url){const d=store('hd');if(d){data={...blank(),...d};queue.forEach(merge)}}draw();if(new URLSearchParams(location.search).get('log'))readTag();else if(cfg.url)sync()}
