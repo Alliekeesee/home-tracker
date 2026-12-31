@@ -15,7 +15,7 @@ const TABS = {
   Regulars: ['id', 'name', 'store', 'link', 'removed'],
 };
 const WORK = '_work';
-const LABELS = { mood: 'Mood', energy: 'Energy', cried: 'Cried', feel: 'How the day was', caffeine: 'Caffeine', stash: "Bubbl'r stash", food: 'Food' };
+const LABELS = { mood: 'Mood', energy: 'Energy', cried: 'Cried', feel: 'How the day was', caffeine: 'Caffeine', stash: "Bubbl'r stash", food: 'Food', petpic: 'Pet photo' };
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 // Everything else the page keeps. s text, n number, d date, t time, b yes or no, u link, l long text. priv: only in the private view
 const REC = {
@@ -131,7 +131,7 @@ function doPost(e) {
   try { b = JSON.parse(e.postData.contents); } catch (err) { return out({ ok: false, error: 'bad' }); }
   const ss = SpreadsheetApp.getActive(), [[code], [pass]] = ss.getSheetByName('Setup').getRange('B2:B3').getDisplayValues();
   const sitter = sitterCode(ss);
-  if (sitter && String(b.key || '') === sitter) return out(sitterView(ss)); // look only: nothing can be logged with it
+  if (sitter && String(b.key || '') === sitter) return out(b.a === 'look' ? petLook(ss, b.id) : sitterView(ss)); // look only: nothing can be logged with it
   if (!code || String(b.key || '') !== code.trim()) return out({ ok: false, error: 'key' });
   let owner = false;
   if (b.pass) { // 8 wrong tries lock the private view for 15 minutes
@@ -141,6 +141,7 @@ function doPost(e) {
     else { c.put('bad', String(n + 1), 900); return out({ ok: false, error: 'pass' }); }
   }
   if (b.a === 'sub' || b.a === 'note' || b.a === 'test') return out(phoneAsk(ss, b, owner));
+  if (b.a === 'look' && !owner) return out(petLook(ss, b.id));
   if (b.a) {
     if (!owner) return out({ ok: false, error: 'private' });
     try {
@@ -168,9 +169,20 @@ const time = v => { const n = Number(v); return n > 0 && n < Date.now() + 3e5 ? 
 
 // What a pet sitter's link shows: food, meds and notes for each pet, and the contacts marked for sitters
 function sitterCode(ss) { return String(ss.getSheetByName('Setup').getRange('B11').getDisplayValue()).trim(); }
+// Pet photos: anyone in the house and the sitter link can see these, and no other photos
+function petPics(ss) {
+  const P = {};
+  rows(ss, 'Log').forEach(e => { if (String(e.item) === 'petpic' && !yes(e.removed)) P[String(e.id).slice(7)] = String(e.which); });
+  return P;
+}
+function petLook(ss, id) {
+  if (!Object.values(petPics(ss)).includes(String(id))) return { ok: false, error: 'private' };
+  try { return Object.assign({ ok: true }, showPhoto(id)); } catch (err) { console.error(err); return { ok: false, error: 'photo' }; }
+}
 function sitterView(ss) {
+  const P = petPics(ss);
   return { ok: true, sitter: true,
-    pets: records(ss, 'pet').map(p => ({ name: p.name, type: p.type, food: p.food, meds: p.meds, vet: p.vet, note: p.note })),
+    pets: records(ss, 'pet').map(p => ({ name: p.name, type: p.type, pic: P[p.id] || '', food: p.food, meds: p.meds, vet: p.vet, note: p.note })),
     contacts: records(ss, 'emer').filter(e => e.sit).map(e => ({ name: e.name, detail: e.detail, phone: e.phone })) };
 }
 
@@ -253,7 +265,7 @@ function read(ss, owner) {
   const regs = rows(ss, 'Regulars').filter(r => !yes(r.removed)).map(r => ({ id: String(r.id), s: String(r.name), st: String(r.store), u: String(r.link) }));
   const recs = {};
   for (const k in REC) if (owner || !REC[k].priv) recs[k] = records(ss, k);
-  return { items: items, log: log, old: old, lists: lists, regs: regs, recs: recs, sitter: owner ? sitterCode(ss) : '', push: PropertiesService.getScriptProperties().getProperty('vapidPub') || '' };
+  return { items: items, log: log, old: old, lists: lists, regs: regs, recs: recs, pics: petPics(ss), sitter: owner ? sitterCode(ss) : '', push: PropertiesService.getScriptProperties().getProperty('vapidPub') || '' };
 }
 
 // ---- Inventory photos: kept in a private folder in your Google Drive ----
