@@ -411,7 +411,10 @@ function drawMoney(){
 
 // ---- tags: ?log=name ----
 const slug=(w,n)=>w.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'n'+(n+1),BASE=location.origin+location.pathname.replace(/index\.html$/,'');
+// Tags that put one thing on the shopping list. If it is saved as a regular, its store and link are used
+const NEED={'need-dog-food':'Dog food','need-cat-food':'Cat food','need-litter':'Cat litter'};
 function runTag({n,t}){
+ if(NEED[n]){show('shop');const g=regs().find(g=>g.s.toLowerCase()===NEED[n].toLowerCase());return buy(g||{s:NEED[n],st:'any'},true)}
  const priv=/^(remember|bills|inventory|shots|birthdays|good|food|mood|cried|caffeine|bubblr|stash|subscriptions|used-.+)$/.test(n)||KIND[n];
  if(priv&&!data.owner){show('me');card('This tag is private','Open the private view with the passcode, then tap the tag again.');return}
  if(n==='tell'){hide();show('home');return $('aq').focus()}
@@ -509,12 +512,12 @@ function draw(){
  if(data.owner){$('nl').innerHTML=wants().filter(n=>n.k!=='buy').sort((a,b)=>b.t-a.t).map(n=>line(n,(KIND[n.k]||'Note')+', '+near(n.t).toLowerCase())).join('')||'<p>Nothing waiting on you.</p>';$('mineItems').innerHTML=cafCard()+group(M,E);drawGood();drawMoney()}
  else{$('gl').innerHTML=$('sub-x').innerHTML=$('mineItems').innerHTML=$('nl').innerHTML=''}
  // more
- const T=[['Tell me or ask me','tell'],['Shopping list','buy']];for(const g of G){T.push(['Shopping list: '+g.s,'buy-'+g.id]);const p=prod(g.u);if(p)T.push([g.s+', straight to '+STORE[p.st]+' cart',cart(p.st,[p.id])])}
+ const T=[...Object.entries(NEED).map(([k,v])=>['Add '+v.toLowerCase()+' to shopping list',k]),['Tell me or ask me','tell'],['Shopping list','buy']];for(const g of G){T.push(['Shopping list: '+g.s,'buy-'+g.id]);const p=prod(g.u);if(p)T.push([g.s+', straight to '+STORE[p.st]+' cart',cart(p.st,[p.id])])}
  T.push(['Emergency page','emergency'],['Pet pages','pets']);for(const b of R('bin'))T.push(['Bin: '+b.name,'bin-'+b.id]);
  for(const a of R('appl'))T.push([a.name+' details','appl-'+a.id]);for(const c of R('car'))T.push([c.name+', update miles','car-'+c.id]);
  if(data.owner)for(const b of R('bill').filter(isSub))T.push([b.name+', used it','used-'+b.id]);if(data.owner)T.unshift(["Bubbl'r, one tap",'bubblr'],['Caffeine, asks which drink','caffeine'],["Bubbl'r restock",'stash'],['Mood and energy','mood'],['I cried','cried'],['Food, take a photo','food'],['Subscriptions','subscriptions'],['Bills','bills'],['Home inventory','inventory'],['Birthdays','birthdays'],['One good thing','good'],["Don't forget list",'remember'],['Text someone','text'],['Call someone','call'],['Idea','idea']);
  for(const i of all){T.push([i.name+(sizes(i)?', asks which size':i.who.length?', asks which one':''),i.id]);kinds(i).forEach((w,k)=>T.push([nameOf(i,w),i.id+'-'+slug(bare(w),k)]))}
- const START=new Set(['tell','potty','buy','feed','litter','mail',...all.filter(i=>i.care&&!i.who.length).map(i=>i.id),...(data.owner?['bubblr','water','mood']:[])]),tl1=([a,b])=>`<div class="r"><div class="nm"><b>${esc(a)}</b></div><button class="tx" data-c="${esc(b)}" aria-label="Copy link for ${esc(a)}">Copy</button></div>`,top=T.filter(x=>START.has(x[1])),rest=T.filter(x=>!START.has(x[1])),tq=$('tq').value.trim().toLowerCase(),hit=tq?rest.filter(x=>x[0].toLowerCase().includes(tq)).slice(0,6):[];
+ const START=new Set([...Object.keys(NEED),'mail',...all.filter(i=>i.care&&!i.who.length).map(i=>i.id)]),tl1=([a,b])=>`<div class="r"><div class="nm"><b>${esc(a)}</b></div><button class="tx" data-c="${esc(b)}" aria-label="Copy link for ${esc(a)}">Copy</button></div>`,top=T.filter(x=>START.has(x[1])),rest=T.filter(x=>!START.has(x[1])),tq=$('tq').value.trim().toLowerCase(),hit=tq?rest.filter(x=>x[0].toLowerCase().includes(tq)).slice(0,6):[];
  $('tl').innerHTML=top.map(tl1).join('');$('tr').innerHTML=tq?hit.map(tl1).join('')||'<p style="margin-top:8px">Nothing by that name.</p>':'';
  const has=new Set(all.map(i=>i.name.toLowerCase()));$('ideas').innerHTML=IDEAS.map((x,n)=>has.has(x[0].toLowerCase())?'':`<button class="line" data-i="${n}">${x[0]}</button>`).join('')+'<button class="solid" data-new>Make your own</button>';
  if(fk)[...document.querySelectorAll(`[data-${fk[0]}]`)].find(b=>b.dataset[fk[0]]===fk[1]&&b.dataset.w===fk[2])?.focus({preventScroll:true});
