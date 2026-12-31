@@ -1,5 +1,5 @@
 // Opens the page without a connection. Always tries the network first, so updates show right away.
-const NAME = 'home-tracker-17', FILES = ['./', 'manifest.webmanifest', 'icon.svg', 'icon-192.png'];
+const NAME = 'home-tracker-18', FILES = ['./', 'manifest.webmanifest', 'icon.svg', 'icon-192.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== NAME && !['shared', 'cfg'].includes(n)).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
