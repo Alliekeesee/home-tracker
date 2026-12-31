@@ -6,13 +6,16 @@ const SITE = 'https://alliekeesee.github.io/home-tracker/';
 const FIRST_ITEMS = [];
 const FIRST_LOG = [];
 const FIRST_RECS = {};
+const CHANGES = { id: '', items: [] }; // one-time updates to tiles that are already in the Sheet
 const TABS = {
   Log: ['id', 'when', 'item', 'name', 'which', 'by', 'removed'],
-  Items: ['id', 'name', 'category', 'number', 'per', 'askFirst', 'private', 'names', 'order', 'removed'],
+  Items: ['id', 'name', 'category', 'number', 'per', 'askFirst', 'private', 'names', 'order', 'removed', 'remind'],
+  Phones: ['id', 'endpoint', 'name', 'owner', 'added', 'removed'],
   Lists: ['id', 'text', 'kind', 'store', 'link', 'by', 'added', 'done', 'removed'],
   Regulars: ['id', 'name', 'store', 'link', 'removed'],
 };
 const WORK = '_work';
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 // Everything else the page keeps. s text, n number, d date, t time, b yes or no, u link, l long text. priv: only in the private view
 const REC = {
   bill: { tab: 'Bills', priv: true, f: { name: 's', amount: 'n', next: 'd', day: 'n', every: 's', auto: 'b', link: 'u', note: 's' } },
@@ -80,10 +83,37 @@ function setup() {
     st.getRange('A11:B11').setValues([['Pet sitter code (change it to shut off old sitter links)', Utilities.getUuid().replace(/-/g, '').slice(0, 20)]]);
     st.getRange('A11').setFontWeight('bold');
   }
+  if (!st.getRange('A12').getValue()) {
+    st.getRange('A12:B12').setValues([['Evening check hour, 0 to 23 (run setup again after you change it)', 22]]);
+    st.getRange('A12').setFontWeight('bold');
+  }
+  ss.getSheetByName('Items').getRange(1, 1, 1, TABS.Items.length).setValues([TABS.Items]).setFontWeight('bold');
+  applyChanges(ss);
+  pushKeys();
   photoFolder();
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'eveningCheck').forEach(t => ScriptApp.deleteTrigger(t));
+  const late = st.getRange('B12').getValue();
+  if (late !== '') ScriptApp.newTrigger('eveningCheck').timeBased().everyDays(1).atHour(Number(late)).nearMinute(0).inTimezone(Session.getScriptTimeZone()).create();
   if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'everyHour')) ScriptApp.newTrigger('everyHour').timeBased().everyHours(1).create();
   const blank = ss.getSheetByName('Sheet1');
   if (blank && blank.getLastRow() === 0) ss.deleteSheet(blank);
+}
+
+// Each change runs once, and keeps anything about a tile that it does not name
+function applyChanges(ss) {
+  const p = PropertiesService.getScriptProperties();
+  if (!CHANGES.id || p.getProperty('changes') === CHANGES.id) return;
+  const have = new Map(itemList(ss).map(i => [i.id, i])), ops = [];
+  CHANGES.items.forEach(c => {
+    const was = have.get(c.id);
+    if (was) ops.push({ k: 'item', v: Object.assign({}, was, c.set) });
+    else if (c.add) ops.push({ k: 'item', v: Object.assign({ id: c.id, who: [], care: false, priv: false, rem: false }, c.add) });
+  });
+  if (ops.length) write(ss, ops, true);
+  p.setProperty('changes', CHANGES.id);
+}
+function itemList(ss) {
+  return rows(ss, 'Items').filter(i => !yes(i.removed)).map(i => ({ id: String(i.id), name: String(i.name), cat: String(i.category), n: Number(i.number) || 1, per: String(i.per), care: yes(i.askFirst), priv: yes(i.private), who: String(i.names).split(',').map(s => s.trim()).filter(Boolean), o: Number(i.order) || 0, rem: yes(i.remind) }));
 }
 
 function doGet() { return out({ ok: true, running: true }); }
@@ -102,6 +132,7 @@ function doPost(e) {
     if (pass.trim() && String(b.pass) === pass.trim()) owner = true;
     else { c.put('bad', String(n + 1), 900); return out({ ok: false, error: 'pass' }); }
   }
+  if (b.a === 'sub' || b.a === 'note' || b.a === 'test') return out(phoneAsk(ss, b, owner));
   if (b.a) {
     if (!owner) return out({ ok: false, error: 'private' });
     try {
@@ -175,7 +206,7 @@ function write(ss, ops, owner) {
     } else if (op.k === 'item') {
       const was = tab('Items').get(id);
       name = 'Items'; okay = okay && id !== WORK && !!v.name && (owner || (!v.priv && (!was || !yes(was.private))));
-      line = [words(id), words(v.name, 60), words(v.cat, 30), Math.max(1, Math.min(999, Number(v.n) || 1)), ['day', 'week', 'month', 'days'].includes(v.per) ? v.per : 'day', !!v.care, !!v.priv, words((v.who || []).join(', '), 300), Number(v.o) || 0, !!v.gone];
+      line = [words(id), words(v.name, 60), words(v.cat, 30), Math.max(1, Math.min(999, Number(v.n) || 1)), /^(day|week|month|days|wd-[0-6]{1,7})$/.test(v.per) ? v.per : 'day', !!v.care, !!v.priv, words((v.who || []).join(', '), 300), Number(v.o) || 0, !!v.gone, !!v.rem];
     } else if (op.k === 'list') {
       const was = tab('Lists').get(id);
       name = 'Lists'; okay = okay && !!v.s && (owner || (v.k === 'buy' && (!was || was.kind === 'buy')));
@@ -200,7 +231,7 @@ function write(ss, ops, owner) {
 function read(ss, owner) {
   const all = rows(ss, 'Items'), hide = new Set([WORK].concat(all.filter(i => yes(i.private)).map(i => String(i.id))));
   const known = new Set(all.map(i => String(i.id)));
-  const items = all.filter(i => !yes(i.removed) && (owner || !yes(i.private))).map(i => ({ id: String(i.id), name: String(i.name), cat: String(i.category), n: Number(i.number) || 1, per: String(i.per), care: yes(i.askFirst), priv: yes(i.private), who: String(i.names).split(',').map(s => s.trim()).filter(Boolean), o: Number(i.order) || 0 }));
+  const items = itemList(ss).filter(i => owner || !i.priv);
   const now = new Date(), since = Math.min(new Date(now.getFullYear(), 0, 1).getTime(), now.getTime() - 70 * 864e5), log = [], old = {};
   for (const e of rows(ss, 'Log')) {
     const i = String(e.item), t = ms(e.when), w = String(e.which);
@@ -213,7 +244,7 @@ function read(ss, owner) {
   const regs = rows(ss, 'Regulars').filter(r => !yes(r.removed)).map(r => ({ id: String(r.id), s: String(r.name), st: String(r.store), u: String(r.link) }));
   const recs = {};
   for (const k in REC) if (owner || !REC[k].priv) recs[k] = records(ss, k);
-  return { items: items, log: log, old: old, lists: lists, regs: regs, recs: recs, sitter: owner ? sitterCode(ss) : '' };
+  return { items: items, log: log, old: old, lists: lists, regs: regs, recs: recs, sitter: owner ? sitterCode(ss) : '', push: PropertiesService.getScriptProperties().getProperty('vapidPub') || '' };
 }
 
 // ---- Inventory photos: kept in a private folder in your Google Drive ----
@@ -308,6 +339,7 @@ function everyHour() {
   if (p.getProperty('sent') === today) return;
   sendMorningEmail();
   p.setProperty('sent', today);
+  morningPush();
 }
 
 // Run this one yourself to see the email now
@@ -339,7 +371,7 @@ function morningText(ss) {
   add('COMING OUT OF YOUR ACCOUNT', all.recs.bill.filter(b => b.auto && b.next && num(b.next) - today <= 3).sort((a, b) => a.next < b.next ? -1 : 1).map(b => { const d = num(b.next) - today; return b.name + (b.amount === '' ? '' : ' $' + Number(b.amount).toFixed(2)) + ': ' + (d < 0 ? 'came out' : d === 0 ? 'today' : d === 1 ? 'tomorrow' : 'in ' + d + ' days'); }));
   add('BILLS TO PAY', all.recs.bill.filter(b => !b.auto && b.next && num(b.next) - today <= 7).sort((a, b) => a.next < b.next ? -1 : 1).map(b => b.name + (b.amount === '' ? '' : ' $' + Number(b.amount).toFixed(2)) + ': ' + when(num(b.next) - today)));
   add('AROUND THE HOUSE', chores);
-  add('EVERY DAY', all.items.filter(i => i.per === 'day' && !i.priv).map(i => i.name + (i.n > 1 ? ' (' + i.n + ' times)' : '')));
+  add('TODAY', all.items.filter(i => !i.priv && (i.per === 'day' || (i.per.startsWith('wd-') && i.per.includes(String(new Date(today * 864e5).getUTCDay()), 3)))).map(i => i.name + (i.n > 1 ? ' (' + i.n + ' times)' : '')));
   add('CAR', all.recs.svc.map(s => {
     const car = all.recs.car.find(c => c.id === s.car); if (!car) return null;
     let d = null, m = null;
@@ -419,4 +451,110 @@ function contactsStep2Save() {
     } catch (err) { console.error(err); say('Did not save. Run step 2 again.'); }
   });
   if (ops.length) { const lock = LockService.getScriptLock(); lock.waitLock(20000); try { write(ss, ops, true); } finally { lock.releaseLock(); } }
+}
+
+// ---- Phone notifications ----
+const PUSH_HOSTS = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[\w-]+\.notify\.windows\.com)\//;
+function phoneAsk(ss, b, owner) {
+  const id = String(b.id || '');
+  if (!/^[\w-]{6,60}$/.test(id)) return { ok: false, error: 'bad' };
+  if (b.a === 'note') { const c = CacheService.getScriptCache().get('note-' + id); return { ok: true, note: c ? JSON.parse(c) : null }; }
+  const sh = ss.getSheetByName('Phones');
+  if (!sh) return { ok: false, error: 'setup' };
+  const was = rows(ss, 'Phones').find(r => String(r.id) === id);
+  if (b.a === 'test') {
+    if (!was || yes(was.removed)) return { ok: false, error: 'off' };
+    return { ok: sendPush(ss, was, { title: 'It works!', body: 'Your evening check will show up like this.', url: './' }) };
+  }
+  if (b.off) { if (was) sh.getRange(was.row, 6).setValue(true); return { ok: true }; }
+  if (!PUSH_HOSTS.test(b.endpoint || '')) return { ok: false, error: 'bad' };
+  sh.getRange(was ? was.row : sh.getLastRow() + 1, 1, 1, 6).setValues([[words(id), words(b.endpoint, 1500), words(b.name, 24), owner, was ? was.added || new Date() : new Date(), false]]);
+  return { ok: true };
+}
+
+// Around 10 at night: only what is not done, in one message
+function eveningCheck() {
+  const ss = SpreadsheetApp.getActive(), tz = Session.getScriptTimeZone(), all = read(ss, true);
+  const num = s => { const a = s.split('-').map(Number); return Date.UTC(a[0], a[1] - 1, a[2]) / 864e5; }, dayOf = t => num(Utilities.formatDate(new Date(t), tz, 'yyyy-MM-dd'));
+  const today = dayOf(Date.now()), wd = new Date(today * 864e5).getUTCDay(), left = [], mine = [], soon = [];
+  all.items.filter(i => i.rem).forEach(i => (i.who.length ? i.who : [null]).forEach(w => {
+    const L = all.log.filter(e => e[2] === i.id && (w === null || e[3] === w)), now = L.filter(e => dayOf(e[1]) === today).length, name = i.name + (w ? ', ' + w : '');
+    let say = '';
+    if (i.per === 'day' && now < i.n) say = name + (now ? ' (' + now + ' of ' + i.n + ')' : '');
+    if (i.per.startsWith('wd-')) {
+      if (i.per.includes(String(wd), 3) && now < i.n) say = name;
+      else if (!i.care && i.per.includes(String((wd + 1) % 7), 3)) soon.push(name);
+    }
+    if (i.per === 'days') {
+      const old = all.old[i.id] || {}, t = Math.max(0, ...L.map(e => e[1]), ...Object.keys(old).filter(k => w === null || k === w).map(k => old[k][1]));
+      if (t && i.n - (today - dayOf(t)) <= 0) say = name + ' (' + (today - dayOf(t)) + ' days)';
+    }
+    if (say) (i.priv ? mine : left).push(say);
+  }));
+  const wrote = all.recs.good.some(g => num(g.date) === today);
+  rows(ss, 'Phones').filter(p => !yes(p.removed)).forEach(p => {
+    const own = yes(p.owner), L = left.concat(own ? mine : []), hi = p.name ? ', ' + p.name : '', parts = [];
+    if (L.length) parts.push('Not marked done: ' + L.join(', ') + '.');
+    if (soon.length) parts.push('Tomorrow: ' + soon.join(', ') + '.');
+    if (own && !wrote) parts.push('What was one good thing today?');
+    if (parts.length) sendPush(ss, p, { title: L.length ? 'Before bed' + hi : 'All done tonight' + hi, body: parts.join(' '), url: L.length || !own || wrote ? './' : './?log=good' });
+  });
+}
+
+// With the morning email: birthdays today, and money coming out tomorrow. Only on phones with the private view open.
+function morningPush() {
+  const ss = SpreadsheetApp.getActive(), tz = Session.getScriptTimeZone(), md = Utilities.formatDate(new Date(), tz, 'M-d'), y = Number(Utilities.formatDate(new Date(), tz, 'yyyy')), tomorrow = Utilities.formatDate(new Date(Date.now() + 864e5), tz, 'yyyy-MM-dd');
+  const feb = new Date(Date.UTC(y, 2, 0)).getUTCDate() === 28, on = b => b.month + '-' + (feb && b.month === 2 && b.day === 29 ? 28 : b.day);
+  const B = records(ss, 'bday').filter(b => !b.memorial && on(b) === md), M = records(ss, 'bill').filter(b => b.auto && b.next === tomorrow);
+  rows(ss, 'Phones').filter(p => !yes(p.removed) && yes(p.owner)).forEach(p => {
+    const parts = [];
+    if (B.length) parts.push(B.map(b => b.name + (b.year ? ' turns ' + (y - b.year) : '')).join(', ') + '!');
+    if (M.length) parts.push('Coming out tomorrow: ' + M.map(b => b.name + (b.amount === '' ? '' : ' $' + Number(b.amount).toFixed(2))).join(', ') + '.');
+    if (parts.length) sendPush(ss, p, { title: B.length ? 'Birthday today' : 'Heads up' + (p.name ? ', ' + p.name : ''), body: parts.join(' '), url: B.length ? './?log=birthdays' : './?log=bills' });
+  });
+}
+
+// The push only wakes the phone. The phone then asks this script for the words, so they never pass through the push service.
+function sendPush(ss, phone, note) {
+  const id = String(phone.id), url = String(phone.endpoint);
+  CacheService.getScriptCache().put('note-' + id, JSON.stringify(note), 21600);
+  const r = UrlFetchApp.fetch(url, { method: 'post', muteHttpExceptions: true, payload: '', headers: { TTL: '21600', Urgency: 'high', Authorization: 'vapid t=' + pushToken(url.match(/^https:\/\/[^/]+/)[0]) + ', k=' + pushKeys().pub } }), code = r.getResponseCode();
+  if (code === 404 || code === 410) ss.getSheetByName('Phones').getRange(phone.row, 6).setValue(true); // that phone turned them off
+  if (code >= 300) console.warn('push ' + code + ' ' + r.getContentText().slice(0, 200));
+  return code < 300;
+}
+
+// Signing for web push (ES256). Apps Script has no built-in for this curve, so the math is here.
+const EC = (() => {
+  const P = BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff'), N = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
+  const G = [BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')];
+  const O = BigInt(0), I = BigInt(1), two = BigInt(2), three = BigInt(3), mod = (a, m) => { const r = a % m; return r < O ? r + m : r; };
+  const inv = (a, m) => { let x = mod(a, m), y = m, u = I, v = O; while (x > I) { const q = y / x; [y, x] = [x, y % x]; [v, u] = [u, v - q * u]; } return mod(u, m); };
+  const add = (p, q) => {
+    if (!p) return q; if (!q) return p;
+    if (p[0] === q[0] && mod(p[1] + q[1], P) === O) return null;
+    const l = p[0] === q[0] ? mod((three * p[0] * p[0] - three) * inv(two * p[1], P), P) : mod((q[1] - p[1]) * inv(q[0] - p[0], P), P), x = mod(l * l - p[0] - q[0], P);
+    return [x, mod(l * (p[0] - x) - p[1], P)];
+  };
+  const mul = k => { let r = null, p = G; while (k > O) { if (k & I) r = add(r, p); p = add(p, p); k >>= I; } return r; };
+  return { N: N, mul: mul, inv: inv, mod: mod };
+})();
+const toBig = bytes => BigInt('0x' + bytes.map(x => ('0' + (x & 255).toString(16)).slice(-2)).join(''));
+const toBytes = n => { const h = n.toString(16).padStart(64, '0'), a = []; for (let i = 0; i < 64; i += 2) { const v = parseInt(h.substr(i, 2), 16); a.push(v > 127 ? v - 256 : v); } return a; };
+const b64 = v => Utilities.base64EncodeWebSafe(v).replace(/=+$/, '');
+const sha = v => Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, v);
+function pushKeys() {
+  const p = PropertiesService.getScriptProperties();
+  let d = p.getProperty('vapidKey'), pub = p.getProperty('vapidPub');
+  if (!d || !pub) {
+    const k = EC.mod(toBig(sha(Array.from({ length: 6 }, () => Utilities.getUuid()).join(''))), EC.N - BigInt(1)) + BigInt(1), q = EC.mul(k);
+    d = k.toString(16); pub = b64([4].concat(toBytes(q[0]), toBytes(q[1])));
+    p.setProperty('vapidKey', d); p.setProperty('vapidPub', pub);
+  }
+  return { d: BigInt('0x' + d), pub: pub };
+}
+function pushToken(aud) {
+  const key = pushKeys(), body = b64(JSON.stringify({ typ: 'JWT', alg: 'ES256' })) + '.' + b64(JSON.stringify({ aud: aud, exp: Math.floor(Date.now() / 1000) + 36000, sub: SITE }));
+  const h = toBig(sha(body)), k = EC.mod(toBig(Utilities.computeHmacSha256Signature(body + Utilities.getUuid(), key.d.toString(16))), EC.N - BigInt(1)) + BigInt(1), r = EC.mod(EC.mul(k)[0], EC.N);
+  return body + '.' + b64(toBytes(r).concat(toBytes(EC.mod(EC.inv(k, EC.N) * (h + r * key.d), EC.N))));
 }
