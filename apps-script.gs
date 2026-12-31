@@ -15,6 +15,7 @@ const TABS = {
   Regulars: ['id', 'name', 'store', 'link', 'removed'],
 };
 const WORK = '_work';
+const LABELS = { mood: 'Mood', energy: 'Energy', cried: 'Cried', feel: 'How the day was', caffeine: 'Caffeine', stash: "Bubbl'r stash", food: 'Food' };
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 // Everything else the page keeps. s text, n number, d date, t time, b yes or no, u link, l long text. priv: only in the private view
 const REC = {
@@ -88,6 +89,7 @@ function setup() {
     st.getRange('A12').setFontWeight('bold');
   }
   ss.getSheetByName('Items').getRange(1, 1, 1, TABS.Items.length).setValues([TABS.Items]).setFontWeight('bold');
+  nameLog(ss);
   applyChanges(ss);
   pushKeys();
   photoFolder();
@@ -97,6 +99,12 @@ function setup() {
   if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'everyHour')) ScriptApp.newTrigger('everyHour').timeBased().everyHours(1).create();
   const blank = ss.getSheetByName('Sheet1');
   if (blank && blank.getLastRow() === 0) ss.deleteSheet(blank);
+}
+
+// Entries saved before this version show a code in the name column. This gives them their real names
+function nameLog(ss) {
+  const bills = {}; rows(ss, 'Bills').forEach(b => bills[b.id] = String(b.name));
+  rows(ss, 'Log').forEach(e => { const n = LABELS[e.item] || bills[e.item]; if (n && String(e.name) === String(e.item)) ss.getSheetByName('Log').getRange(e.row, 4).setValue(words(n, 60)); });
 }
 
 // Each change runs once, and keeps anything about a tile that it does not name
@@ -203,7 +211,7 @@ function write(ss, ops, owner) {
       const was = tab('Log').get(id), t = time(v.t), item = String(v.i || '');
       name = 'Log'; okay = okay && !!t && (owner || (!hidden(item) && (!was || !hidden(String(was.item)))));
       const it = tab('Items').get(item);
-      line = [words(id), t, words(item, 60), words(item === WORK ? 'Work clock' : it ? it.name : item, 60), words(v.w, 120), words(v.by, 24), !!v.x];
+      line = [words(id), t, words(item, 60), words(item === WORK ? 'Work clock' : it ? it.name : LABELS[item] || (tab('Bills').get(item) || {}).name || item, 60), words(v.w, 120), words(v.by, 24), !!v.x];
     } else if (op.k === 'item') {
       const was = tab('Items').get(id);
       name = 'Items'; okay = okay && id !== WORK && !!v.name && (owner || (!v.priv && (!was || !yes(was.private))));
