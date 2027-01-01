@@ -427,7 +427,13 @@ function dealCard(k){
  $('dbuy').onclick=()=>{const e={id:uid('e'),t:Date.now(),i:'deal',w:name+': '+m2(best.p)+', '+best.r+' rolls, '+m2(best.u)+' per 100 sheets',by:cfg.me||''};change('log',e);hide();toast('Saved for next time',()=>change('log',{...e,x:true}))}}
 // Tags that put one thing on the shopping list. If it is saved as a regular, its store and link are used
 const NEED={'need-dog-food':'Dog food','need-cat-food':'Cat food','need-litter':'Cat litter','need-toilet-paper':'Toilet paper'},NEEDAT={'need-toilet-paper':{st:'walmart',u:'https://www.walmart.com/ip/14977205703'}};
+// Tags with more than one choice: asks which, or adds them all
+const PICKS={'need-dog-food':[['Chicken','Pedigree dog food, chicken, 44 lb','https://www.walmart.com/ip/20736762290'],['Steak','Pedigree dog food, steak, 44 lb','https://www.walmart.com/ip/20877373221']]};
+function pickBuy(n){const L=PICKS[n],on=x=>wants().some(w=>w.k==='buy'&&w.s===x[1]),add=A=>{const N=A.filter(x=>!on(x)).map(x=>({id:uid('n'),s:x[1],k:'buy',st:'walmart',u:x[2],by:cfg.me||'',t:Date.now(),done:null}));N.forEach(v=>change('list',v));
+  card(N.length?NEED[n]+' added':'Already on the list',A.map(x=>x[0]).join(' and ')+'. Walmart list.',[...A.map(x=>['Open '+x[0].toLowerCase()+' at Walmart',()=>{location.href=x[2]}]),...(N.length?[['Undo',()=>{N.forEach(v=>change('list',{...v,gone:true}));hide()}]]:[]),['Close',hide]])};
+ const have=L.filter(on).map(x=>x[0].toLowerCase());card('Which '+NEED[n].toLowerCase()+'?',have.length?'Already on the list: '+have.join(' and ')+'.':'',[...L.map(x=>[x[0],()=>add([x])]),['Both',()=>add(L)],['Close',hide]])}
 function runTag({n,t}){
+ if(PICKS[n]){show('shop');return pickBuy(n)}
  if(DEALS[n]){show('shop');return dealCard(n)}
  if(NEED[n]){show('shop');const g=regs().find(g=>g.s.toLowerCase()===NEED[n].toLowerCase());const d=NEEDAT[n]||{st:'any'};return buy(g?{...g,...(g.u?{}:{u:d.u||''})}:{s:NEED[n],...d},true)}
  const priv=/^(remember|bills|inventory|shots|birthdays|good|food|mood|cried|caffeine|bubblr|stash|subscriptions|used-.+)$/.test(n)||KIND[n];
