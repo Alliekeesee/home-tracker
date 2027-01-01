@@ -439,13 +439,13 @@ function dealCard(k){
 const NEED={'need-dog-food':'Dog food','need-cat-food':'Cat food','need-litter':'Cat litter','need-toilet-paper':'Toilet paper'},NEEDAT={'need-toilet-paper':{st:'walmart',u:'https://www.walmart.com/ip/14977205703'}};
 // Tags with more than one choice: asks which, or adds them all
 const PICKS={'need-dog-food':[['Chicken','Pedigree dog food, chicken, 44 lb','https://www.walmart.com/ip/20736762290'],['Steak','Pedigree dog food, steak, 44 lb','https://www.walmart.com/ip/20877373221']]};
-function pickBuy(n){const L=PICKS[n],on=x=>wants().some(w=>w.k==='buy'&&w.s===x[1]),add=A=>{const N=A.filter(x=>!on(x)).map(x=>({id:uid('n'),s:x[1],k:'buy',st:'walmart',u:x[2],by:cfg.me||'',t:Date.now(),done:null}));N.forEach(v=>change('list',v));
+function pickBuy(n){const L=PICKS[n],on=x=>wants().some(w=>w.k==='buy'&&w.s===x[1]),add=A=>{const N=A.filter(x=>!on(x)).map(x=>({id:uid('n'),s:x[1],k:'buy',st:'walmart',u:x[2],by:cfg.me||'',t:Date.now(),done:null}));let sv;N.forEach(v=>{sv=change('list',v)});if(N.length&&data.owner&&!demo)return toCart(NEED[n],'walmart',N.map(v=>prod(v.u).id),sv);
   card(N.length?NEED[n]+' added':'Already on the list',A.map(x=>x[0]).join(' and ')+'. Walmart list.',[['Add to Walmart cart',()=>{location.href=cart('walmart',A.map(x=>prod(x[2]).id))}],...(N.length?[['Undo',()=>{N.forEach(v=>change('list',{...v,gone:true}));hide()}]]:[]),['Close',hide]])};
  const have=L.filter(on).map(x=>x[0].toLowerCase());card('Which '+NEED[n].toLowerCase()+'?',have.length?'Already on the list: '+have.join(' and ')+'.':'',[...L.map(x=>[x[0],()=>add([x])]),['Both',()=>add(L)],['Close',hide]])}
 function runTag({n,t}){
  if(PICKS[n]){show('shop');return pickBuy(n)}
  if(DEALS[n]){show('shop');return dealCard(n)}
- if(NEED[n]){show('shop');const g=regs().find(g=>g.s.toLowerCase()===NEED[n].toLowerCase());const d=NEEDAT[n]||{st:'any'};return buy(g?{...g,...(g.u?{}:{u:d.u||''})}:{s:NEED[n],...d},true)}
+ if(NEED[n]){show('shop');const g=regs().find(g=>g.s.toLowerCase()===NEED[n].toLowerCase());const d=NEEDAT[n]||{st:'any'};return buy(g?{...g,...(g.u?{}:{u:d.u||''})}:{s:NEED[n],...d},'go')}
  const priv=/^(remember|bills|inventory|shots|birthdays|good|food|mood|cried|caffeine|bubblr|stash|subscriptions|used-.+)$/.test(n)||KIND[n];
  if(priv&&!data.owner){show('me');card('This tag is private','Open the private view with the passcode, then tap the tag again.');return}
  if(n==='washer'||n==='washer-done'){show('home');return washer(n==='washer-done')}
@@ -469,7 +469,7 @@ function runTag({n,t}){
  if(n.startsWith('car-')){const c=R('car').find(c=>'car-'+c.id===n);csub='car';show('care');hide();return c?edit('car',c.id):card('No vehicle for this tag','It may have been removed.')}
  if(priv){sub='me';show('me');if(KIND[n])$('nk').value=n;card('What should you remember?','Type it below and tap Add.');$('nt').focus();return}
  if(n==='buy'){show('shop');$('si').focus();return}
- if(n.startsWith('buy-')){show('shop');const g=data.regs[n.slice(4)];return g&&!g.gone?buy(g,true):card('No item for this tag','It may have been removed from your regulars.')}
+ if(n.startsWith('buy-')){show('shop');const g=data.regs[n.slice(4)];return g&&!g.gone?buy(g,'go'):card('No item for this tag','It may have been removed from your regulars.')}
  const L=items();let i=L.find(i=>i.id.toLowerCase()===n),w='';
  if(!i)for(const x of L){const k=kinds(x).findIndex((v,k)=>x.id.toLowerCase()+'-'+slug(bare(v),k)===n);if(k>=0){i=x;w=kinds(x)[k];break}}
  if(!i){show('home');return card('Nothing here for this tag',data.owner?'It may have been removed. Copy a fresh link from More.':'It may be private or removed.')}
@@ -492,7 +492,9 @@ function prod(u){let x;try{x=new URL(u)}catch{return null}const H=x.hostname,on=
 const cart=(st,ids)=>st==='walmart'?'https://www.walmart.com/sc/cart/addToCart?items='+ids.join(','):'https://www.amazon.com/gp/aws/cart/add.html?'+ids.map((a,i)=>`ASIN.${i+1}=${a}&Quantity.${i+1}=1`).join('&');
 const find=n=>n.st==='walmart'?'https://www.walmart.com/search?q='+encodeURIComponent(n.s):n.st==='amazon'?'https://www.amazon.com/s?k='+encodeURIComponent(n.s):'',web=u=>/^https:\/\//i.test(u||'')?u:'';
 const wants=()=>Object.values(data.lists).filter(n=>!n.gone&&!n.done),regs=()=>Object.values(data.regs).filter(g=>!g.gone).sort((a,b)=>a.s.localeCompare(b.s));
-function buy(g,big){const say=(a,b)=>big?card(a,b,[...(prod(g.u)?[['Add to '+STORE[prod(g.u).st]+' cart',()=>{location.href=cart(prod(g.u).st,[prod(g.u).id])}]]:[]),...(web(g.u)?[['Open at '+(g.st==='any'?'the store':STORE[g.st]),()=>{location.href=g.u}]]:[]),['Close',hide]]):toast(a);if(wants().some(n=>n.k==='buy'&&n.st===g.st&&n.s.toLowerCase()===g.s.toLowerCase()))return say('Already on the list',g.s+', '+STORE[g.st]+'.');change('list',{id:uid('n'),s:g.s,k:'buy',st:g.st,u:g.u||'',by:cfg.me||'',t:Date.now(),done:null});say(g.s+' added',STORE[g.st]+' list.')}
+// From a tag on the owner's phone: once it is on the list, go on to the store cart. Already on the list means no second one in the cart
+async function toCart(name,st,ids,saved){card(name+' is on your list','Now adding it to your '+STORE[st]+' cart…',[['Stay here',()=>{off1=true;hide()}]]);let off1=false;await Promise.race([saved,new Promise(r=>setTimeout(r,3000))]);await new Promise(r=>setTimeout(r,700));if(!off1)location.href=cart(st,ids)}
+function buy(g,big){const say=(a,b)=>big?card(a,b,[...(prod(g.u)?[['Add to '+STORE[prod(g.u).st]+' cart',()=>{location.href=cart(prod(g.u).st,[prod(g.u).id])}]]:[]),...(web(g.u)?[['Open at '+(g.st==='any'?'the store':STORE[g.st]),()=>{location.href=g.u}]]:[]),['Close',hide]]):toast(a);if(wants().some(n=>n.k==='buy'&&n.st===g.st&&n.s.toLowerCase()===g.s.toLowerCase()))return say('Already on the list',g.s+', '+STORE[g.st]+'.');const sv=change('list',{id:uid('n'),s:g.s,k:'buy',st:g.st,u:g.u||'',by:cfg.me||'',t:Date.now(),done:null}),p=prod(g.u);if(big==='go'&&p&&data.owner&&!demo)return toCart(g.s,p.st,[p.id],sv);say(g.s+' added',STORE[g.st]+' list.')}
 const line=(n,sub,u)=>`<div class="r"><button class="tick" data-d="${esc(n.id)}" aria-label="Done: ${esc(n.s)}"></button><div class="nm"><b>${esc(n.s)}</b>${sub?`<small>${esc(sub)}</small>`:''}</div>${u?`<a class="tx" target="_blank" rel="noopener" href="${esc(u)}">${web(n.u)?'Open':'Find'}</a>`:''}</div>`;
 
 // ---- drawing ----
