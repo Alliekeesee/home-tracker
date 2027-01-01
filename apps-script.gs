@@ -566,19 +566,27 @@ function washerPlan(ss, ops, pid) {
   p.setProperty('washer', JSON.stringify(map));
   washerDone(ss);
 }
+// Three messages at most: when it is done, 30 minutes later and 2 hours later. Nothing from 10 PM to 7 AM, then one in the morning
+const WASH_STEPS = [0, 30, 120], WASH_SAY = [['Laundry is done!', 'Time to move it to the dryer.'], ['Laundry reminder', 'Your laundry is still in the washer.'], ['Still in there!', 'Your laundry has been in the washer for 2 hours. It is going to start to smell.']];
 function washerDone(e) { // also runs by itself from its own timer
   const ss = e && e.getSheetByName ? e : SpreadsheetApp.getActive(), p = PropertiesService.getScriptProperties(), map = JSON.parse(p.getProperty('washer') || '{}'), now = Date.now(), keep = {};
+  const hm = Utilities.formatDate(new Date(now), Session.getScriptTimeZone(), 'HH:mm').split(':').map(Number), mins = hm[0] * 60 + hm[1], quiet = mins >= 1320 || mins < 420, morning = now + ((420 - mins + 1440) % 1440) * 6e4;
   let next = 0;
+  const later = t => { next = next ? Math.min(next, t) : t; };
   rows(ss, 'Log').forEach(r => {
     const m = /^Started, (\d+) min$/.exec(String(r.which)), id = String(r.id);
-    if (!m || String(r.item) !== 'laundry' || yes(r.removed) || ms(r.when) < now - 6 * 36e5) return;
-    const end = ms(r.when) + m[1] * 6e4, got = map[id] || { phone: '' };
+    if (!m || String(r.item) !== 'laundry' || yes(r.removed) || ms(r.when) < now - 24 * 36e5) return;
+    const end = ms(r.when) + m[1] * 6e4, got = map[id] || { phone: '' }, due = WASH_STEPS.filter(s => end + s * 6e4 <= now + 2e4).length;
     keep[id] = got;
-    if (end > now + 2e4) { got.sent = false; next = next ? Math.min(next, end) : end; return; }
-    if (got.sent) return;
-    got.sent = true;
-    const all = rows(ss, 'Phones').filter(f => !yes(f.removed)), mine = all.filter(f => String(f.id) === got.phone);
-    (mine.length ? mine : all.filter(f => yes(f.owner))).forEach(f => { try { sendPush(ss, f, { title: 'Laundry is done!', body: 'Time to move it to the dryer.', url: './?log=washer-done' }); } catch (err) { console.error(err); } });
+    if (!due) { got.n = 0; got.held = false; return later(end); }
+    if (due > (got.n || 0) || got.held) {
+      if (quiet) { if ((got.n || 0) < 3) { got.held = true; later(morning); } return; }
+      const say = got.held ? ['Good morning!', 'There is still laundry in the washer from last night.'] : WASH_SAY[due - 1];
+      got.n = got.held ? 3 : due; got.held = false;
+      const all = rows(ss, 'Phones').filter(f => !yes(f.removed)), mine = all.filter(f => String(f.id) === got.phone);
+      (mine.length ? mine : all.filter(f => yes(f.owner))).forEach(f => { try { sendPush(ss, f, { title: say[0], body: say[1], url: './?log=washer-done' }); } catch (err) { console.error(err); } });
+    }
+    if (got.n < 3) later(end + WASH_STEPS[got.n] * 6e4);
   });
   p.setProperty('washer', JSON.stringify(keep));
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'washerDone').forEach(t => ScriptApp.deleteTrigger(t));
