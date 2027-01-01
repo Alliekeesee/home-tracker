@@ -426,10 +426,10 @@ function dealCard(k){
   $('dbuy').hidden=!best||!data.owner;$('dbuy').textContent=L.length>1&&best?'I bought pack '+best.n:'I bought this one'};
  $('dbuy').onclick=()=>{const e={id:uid('e'),t:Date.now(),i:'deal',w:name+': '+m2(best.p)+', '+best.r+' rolls, '+m2(best.u)+' per 100 sheets',by:cfg.me||''};change('log',e);hide();toast('Saved for next time',()=>change('log',{...e,x:true}))}}
 // Tags that put one thing on the shopping list. If it is saved as a regular, its store and link are used
-const NEED={'need-dog-food':'Dog food','need-cat-food':'Cat food','need-litter':'Cat litter'};
+const NEED={'need-dog-food':'Dog food','need-cat-food':'Cat food','need-litter':'Cat litter','need-toilet-paper':'Toilet paper'},NEEDAT={'need-toilet-paper':{st:'walmart',u:'https://www.walmart.com/ip/14977205703'}};
 function runTag({n,t}){
  if(DEALS[n]){show('shop');return dealCard(n)}
- if(NEED[n]){show('shop');const g=regs().find(g=>g.s.toLowerCase()===NEED[n].toLowerCase());return buy(g||{s:NEED[n],st:'any'},true)}
+ if(NEED[n]){show('shop');const g=regs().find(g=>g.s.toLowerCase()===NEED[n].toLowerCase());const d=NEEDAT[n]||{st:'any'};return buy(g?{...g,...(g.u?{}:{u:d.u||''})}:{s:NEED[n],...d},true)}
  const priv=/^(remember|bills|inventory|shots|birthdays|good|food|mood|cried|caffeine|bubblr|stash|subscriptions|used-.+)$/.test(n)||KIND[n];
  if(priv&&!data.owner){show('me');card('This tag is private','Open the private view with the passcode, then tap the tag again.');return}
  if(n==='tell'){hide();show('home');return $('aq').focus()}
@@ -475,7 +475,7 @@ function prod(u){let x;try{x=new URL(u)}catch{return null}const H=x.hostname,on=
 const cart=(st,ids)=>st==='walmart'?'https://www.walmart.com/sc/cart/addToCart?items='+ids.join(','):'https://www.amazon.com/gp/aws/cart/add.html?'+ids.map((a,i)=>`ASIN.${i+1}=${a}&Quantity.${i+1}=1`).join('&');
 const find=n=>n.st==='walmart'?'https://www.walmart.com/search?q='+encodeURIComponent(n.s):n.st==='amazon'?'https://www.amazon.com/s?k='+encodeURIComponent(n.s):'',web=u=>/^https:\/\//i.test(u||'')?u:'';
 const wants=()=>Object.values(data.lists).filter(n=>!n.gone&&!n.done),regs=()=>Object.values(data.regs).filter(g=>!g.gone).sort((a,b)=>a.s.localeCompare(b.s));
-function buy(g,big){const say=(a,b)=>big?card(a,b):toast(a);if(wants().some(n=>n.k==='buy'&&n.st===g.st&&n.s.toLowerCase()===g.s.toLowerCase()))return say('Already on the list',g.s+', '+STORE[g.st]+'.');change('list',{id:uid('n'),s:g.s,k:'buy',st:g.st,u:g.u||'',by:cfg.me||'',t:Date.now(),done:null});say(g.s+' added',STORE[g.st]+' list.')}
+function buy(g,big){const say=(a,b)=>big?card(a,b,[...(web(g.u)?[['Open at '+(g.st==='any'?'the store':STORE[g.st]),()=>{location.href=g.u}]]:[]),['Close',hide]]):toast(a);if(wants().some(n=>n.k==='buy'&&n.st===g.st&&n.s.toLowerCase()===g.s.toLowerCase()))return say('Already on the list',g.s+', '+STORE[g.st]+'.');change('list',{id:uid('n'),s:g.s,k:'buy',st:g.st,u:g.u||'',by:cfg.me||'',t:Date.now(),done:null});say(g.s+' added',STORE[g.st]+' list.')}
 const line=(n,sub,u)=>`<div class="r"><button class="tick" data-d="${esc(n.id)}" aria-label="Done: ${esc(n.s)}"></button><div class="nm"><b>${esc(n.s)}</b>${sub?`<small>${esc(sub)}</small>`:''}</div>${u?`<a class="tx" target="_blank" rel="noopener" href="${esc(u)}">${web(n.u)?'Open':'Find'}</a>`:''}</div>`;
 
 // ---- drawing ----
@@ -532,7 +532,7 @@ function draw(){
  for(const a of R('appl'))T.push([a.name+' details','appl-'+a.id]);for(const c of R('car'))T.push([c.name+', update miles','car-'+c.id]);
  if(data.owner)for(const b of R('bill').filter(isSub))T.push([b.name+', used it','used-'+b.id]);if(data.owner)T.unshift(["Bubbl'r, one tap",'bubblr'],['Caffeine, asks which drink','caffeine'],["Bubbl'r restock",'stash'],['Mood and energy','mood'],['I cried','cried'],['Food, take a photo','food'],['Subscriptions','subscriptions'],['Bills','bills'],['Home inventory','inventory'],['Birthdays','birthdays'],['One good thing','good'],["Don't forget list",'remember'],['Text someone','text'],['Call someone','call'],['Idea','idea']);
  for(const i of all){T.push([i.name+(sizes(i)?', asks which size':i.who.length?', asks which one':''),i.id]);kinds(i).forEach((w,k)=>T.push([nameOf(i,w),i.id+'-'+slug(bare(w),k)]))}
- const START=new Set(['deal-toilet-paper',...Object.keys(NEED),'potty','mail',...all.filter(i=>i.care&&!i.who.length).map(i=>i.id)]),tl1=([a,b])=>`<div class="r"><div class="nm"><b>${esc(a)}</b></div><button class="tx" data-c="${esc(b)}" aria-label="Copy link for ${esc(a)}">Copy</button></div>`,top=T.filter(x=>START.has(x[1])),rest=T.filter(x=>!START.has(x[1])),tq=$('tq').value.trim().toLowerCase(),hit=tq?rest.filter(x=>x[0].toLowerCase().includes(tq)).slice(0,6):[];
+ const START=new Set([...Object.keys(NEED),'potty','mail',...all.filter(i=>i.care&&!i.who.length).map(i=>i.id)]),tl1=([a,b])=>`<div class="r"><div class="nm"><b>${esc(a)}</b></div><button class="tx" data-c="${esc(b)}" aria-label="Copy link for ${esc(a)}">Copy</button></div>`,top=T.filter(x=>START.has(x[1])),rest=T.filter(x=>!START.has(x[1])),tq=$('tq').value.trim().toLowerCase(),hit=tq?rest.filter(x=>x[0].toLowerCase().includes(tq)).slice(0,6):[];
  $('tl').innerHTML=top.map(tl1).join('');$('tr').innerHTML=tq?hit.map(tl1).join('')||'<p style="margin-top:8px">Nothing by that name.</p>':'';
  const has=new Set(all.map(i=>i.name.toLowerCase()));$('ideas').innerHTML=IDEAS.map((x,n)=>has.has(x[0].toLowerCase())?'':`<button class="line" data-i="${n}">${x[0]}</button>`).join('')+'<button class="solid" data-new>Make your own</button>';
  if(fk)[...document.querySelectorAll(`[data-${fk[0]}]`)].find(b=>b.dataset[fk[0]]===fk[1]&&b.dataset.w===fk[2])?.focus({preventScroll:true});
