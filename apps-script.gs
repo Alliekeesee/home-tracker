@@ -15,7 +15,7 @@ const TABS = {
   Regulars: ['id', 'name', 'store', 'link', 'removed'],
 };
 const WORK = '_work';
-const LABELS = { mood: 'Mood', energy: 'Energy', cried: 'Cried', feel: 'How the day was', caffeine: 'Caffeine', stash: "Bubbl'r stash", food: 'Food', petpic: 'Pet photo' };
+const LABELS = { mood: 'Mood', energy: 'Energy', cried: 'Cried', feel: 'How the day was', caffeine: 'Caffeine', stash: "Bubbl'r stash", food: 'Food', petpic: 'Pet photo', deal: 'Deal' };
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 // Everything else the page keeps. s text, n number, d date, t time, b yes or no, u link, l long text. priv: only in the private view
 const REC = {

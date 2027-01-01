@@ -47,6 +47,7 @@ dialog{border:0;border-radius:20px;background:var(--card);color:var(--ink);width
 #print{display:none}@media print{body{background:#fff;color:#000;padding:0}body>*{display:none!important}body>#print{display:block!important}#print table{width:100%;border-collapse:collapse;font-size:12px}#print th,#print td{border:1px solid #999;padding:5px;text-align:left;vertical-align:top}#print h1{font-size:22px}}
 .pp{flex:none;width:84px;height:84px;border-radius:16px;overflow:hidden;background:var(--wash);display:block;padding:0}.pp img{width:100%;height:100%;object-fit:cover;display:block}.pp.add{display:grid;place-content:center;justify-items:center;color:var(--key);font-weight:700}.pp small{font-size:14px}
 .ab{margin-top:8px;flex-wrap:nowrap}.ab button{flex:1;padding:0 8px}
+.deal{display:grid;grid-template-columns:16px 1fr 1fr 1fr;gap:8px;align-items:end;margin-top:8px}.deal b{padding-bottom:12px}.deal label{margin:0;font-size:14px}
 </style>
 </head>
 <body>
@@ -411,9 +412,23 @@ function drawMoney(){
 
 // ---- tags: ?log=name ----
 const slug=(w,n)=>w.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'n'+(n+1),BASE=location.origin+location.pathname.replace(/index\.html$/,'');
+// Deal finder: opens each store's search, then works out the cheapest per 100 sheets. What you bought is a private log entry
+const DEALS={'deal-toilet-paper':'Toilet paper','deal-paper-towels':'Paper towels'},SHOPS=[['Walmart','https://www.walmart.com/search?q='],['Amazon','https://www.amazon.com/s?k='],['Target','https://www.target.com/s?searchTerm='],['Every store','https://www.google.com/search?udm=28&q=']];
+const per100=w=>+(/\$([\d.]+) per 100/.exec(w||'')?.[1]||0);
+function dealCard(k){
+ const name=DEALS[k],was=ents().find(e=>e.i==='deal'&&e.w.startsWith(name+':'));let best=null;
+ card(name+' deals',was?'Last time: '+was.w.slice(name.length+2)+', '+near(was.t).toLowerCase()+'.':'Look around, then type in the packs you like.',[['Add to shopping list',()=>buy({s:name,st:'any'},true)],['Close',hide]]);
+ const x=document.createElement('div');x.style.width='100%';
+ x.innerHTML='<div class="bt">'+SHOPS.map(([a,u])=>`<a class="line" target="_blank" rel="noopener" href="${u+encodeURIComponent(name.toLowerCase())}">${a}</a>`).join('')+'</div><h3>Which is the better deal?</h3>'+[1,2,3].map(n=>`<div class="deal"><b>${n}</b>${[['p','Price','decimal'],['r','Rolls','numeric'],['s','Sheets a roll','numeric']].map(([f,l,m])=>`<label>${l}<input type="number" min="0" step="any" inputmode="${m}" data-deal="${f}${n}" aria-label="Pack ${n}, ${l.toLowerCase()}"></label>`).join('')}</div>`).join('')+'<p class="ln" id="dres" style="margin:12px 0;color:var(--ink)">The sheet count is on the package or in the details online.</p><button type="button" class="solid" id="dbuy" hidden style="margin-bottom:8px">I bought this one</button>';
+ $('hb').prepend(x);const g=f=>+x.querySelector(`[data-deal="${f}"]`).value||0,m2=v=>'$'+v.toFixed(2);
+ x.oninput=()=>{const L=[1,2,3].map(n=>({n,p:g('p'+n),r:g('r'+n),s:g('s'+n)})).filter(o=>o.p&&o.r),full=L.length&&L.every(o=>o.s);L.forEach(o=>o.u=full?o.p/(o.r*o.s)*100:o.p/o.r);L.sort((a,b)=>a.u-b.u);best=full?L[0]:null;
+  const old=was?per100(was.w):0,unit=full?' per 100 sheets':' a roll';$('dres').textContent=!L.length?'The sheet count is on the package or in the details online.':(L.length>1?(L[1].u-L[0].u<.005?'Packs '+L[0].n+' and '+L[1].n+' cost about the same.':'Pack '+L[0].n+' is the best deal.')+'\n':'')+[...L].sort((a,b)=>a.n-b.n).map(o=>'Pack '+o.n+': '+m2(o.u)+unit).join('\n')+(full?(old?'\n'+(L[0].u<old-.005?'Cheaper than last time.':L[0].u>old+.005?'You paid less last time ('+m2(old)+').':'Same as last time.'):''):'\nAdd the sheets for a fair answer. "Mega" rolls are not all the same size.');
+  $('dbuy').hidden=!best||!data.owner;$('dbuy').textContent=L.length>1&&best?'I bought pack '+best.n:'I bought this one'};
+ $('dbuy').onclick=()=>{const e={id:uid('e'),t:Date.now(),i:'deal',w:name+': '+m2(best.p)+', '+best.r+' rolls, '+m2(best.u)+' per 100 sheets',by:cfg.me||''};change('log',e);hide();toast('Saved for next time',()=>change('log',{...e,x:true}))}}
 // Tags that put one thing on the shopping list. If it is saved as a regular, its store and link are used
 const NEED={'need-dog-food':'Dog food','need-cat-food':'Cat food','need-litter':'Cat litter'};
 function runTag({n,t}){
+ if(DEALS[n]){show('shop');return dealCard(n)}
  if(NEED[n]){show('shop');const g=regs().find(g=>g.s.toLowerCase()===NEED[n].toLowerCase());return buy(g||{s:NEED[n],st:'any'},true)}
  const priv=/^(remember|bills|inventory|shots|birthdays|good|food|mood|cried|caffeine|bubblr|stash|subscriptions|used-.+)$/.test(n)||KIND[n];
  if(priv&&!data.owner){show('me');card('This tag is private','Open the private view with the passcode, then tap the tag again.');return}
@@ -512,12 +527,12 @@ function draw(){
  if(data.owner){$('nl').innerHTML=wants().filter(n=>n.k!=='buy').sort((a,b)=>b.t-a.t).map(n=>line(n,(KIND[n.k]||'Note')+', '+near(n.t).toLowerCase())).join('')||'<p>Nothing waiting on you.</p>';$('mineItems').innerHTML=cafCard()+group(M,E);drawGood();drawMoney()}
  else{$('gl').innerHTML=$('sub-x').innerHTML=$('mineItems').innerHTML=$('nl').innerHTML=''}
  // more
- const T=[...Object.entries(NEED).map(([k,v])=>['Add '+v.toLowerCase()+' to shopping list',k]),['Tell me or ask me','tell'],['Shopping list','buy']];for(const g of G){T.push(['Shopping list: '+g.s,'buy-'+g.id]);const p=prod(g.u);if(p)T.push([g.s+', straight to '+STORE[p.st]+' cart',cart(p.st,[p.id])])}
+ const T=[...Object.entries(DEALS).map(([k,v])=>[v+' deals',k]),...Object.entries(NEED).map(([k,v])=>['Add '+v.toLowerCase()+' to shopping list',k]),['Tell me or ask me','tell'],['Shopping list','buy']];for(const g of G){T.push(['Shopping list: '+g.s,'buy-'+g.id]);const p=prod(g.u);if(p)T.push([g.s+', straight to '+STORE[p.st]+' cart',cart(p.st,[p.id])])}
  T.push(['Emergency page','emergency'],['Pet pages','pets']);for(const b of R('bin'))T.push(['Bin: '+b.name,'bin-'+b.id]);
  for(const a of R('appl'))T.push([a.name+' details','appl-'+a.id]);for(const c of R('car'))T.push([c.name+', update miles','car-'+c.id]);
  if(data.owner)for(const b of R('bill').filter(isSub))T.push([b.name+', used it','used-'+b.id]);if(data.owner)T.unshift(["Bubbl'r, one tap",'bubblr'],['Caffeine, asks which drink','caffeine'],["Bubbl'r restock",'stash'],['Mood and energy','mood'],['I cried','cried'],['Food, take a photo','food'],['Subscriptions','subscriptions'],['Bills','bills'],['Home inventory','inventory'],['Birthdays','birthdays'],['One good thing','good'],["Don't forget list",'remember'],['Text someone','text'],['Call someone','call'],['Idea','idea']);
  for(const i of all){T.push([i.name+(sizes(i)?', asks which size':i.who.length?', asks which one':''),i.id]);kinds(i).forEach((w,k)=>T.push([nameOf(i,w),i.id+'-'+slug(bare(w),k)]))}
- const START=new Set([...Object.keys(NEED),'potty','mail',...all.filter(i=>i.care&&!i.who.length).map(i=>i.id)]),tl1=([a,b])=>`<div class="r"><div class="nm"><b>${esc(a)}</b></div><button class="tx" data-c="${esc(b)}" aria-label="Copy link for ${esc(a)}">Copy</button></div>`,top=T.filter(x=>START.has(x[1])),rest=T.filter(x=>!START.has(x[1])),tq=$('tq').value.trim().toLowerCase(),hit=tq?rest.filter(x=>x[0].toLowerCase().includes(tq)).slice(0,6):[];
+ const START=new Set(['deal-toilet-paper',...Object.keys(NEED),'potty','mail',...all.filter(i=>i.care&&!i.who.length).map(i=>i.id)]),tl1=([a,b])=>`<div class="r"><div class="nm"><b>${esc(a)}</b></div><button class="tx" data-c="${esc(b)}" aria-label="Copy link for ${esc(a)}">Copy</button></div>`,top=T.filter(x=>START.has(x[1])),rest=T.filter(x=>!START.has(x[1])),tq=$('tq').value.trim().toLowerCase(),hit=tq?rest.filter(x=>x[0].toLowerCase().includes(tq)).slice(0,6):[];
  $('tl').innerHTML=top.map(tl1).join('');$('tr').innerHTML=tq?hit.map(tl1).join('')||'<p style="margin-top:8px">Nothing by that name.</p>':'';
  const has=new Set(all.map(i=>i.name.toLowerCase()));$('ideas').innerHTML=IDEAS.map((x,n)=>has.has(x[0].toLowerCase())?'':`<button class="line" data-i="${n}">${x[0]}</button>`).join('')+'<button class="solid" data-new>Make your own</button>';
  if(fk)[...document.querySelectorAll(`[data-${fk[0]}]`)].find(b=>b.dataset[fk[0]]===fk[1]&&b.dataset.w===fk[2])?.focus({preventScroll:true});
