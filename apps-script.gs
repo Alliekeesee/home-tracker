@@ -160,7 +160,8 @@ function doPost(e) {
     if (!lock.tryLock(20000)) return out({ ok: false, error: 'busy' });
     try { refused = write(ss, b.ops.slice(0, 100), owner); SpreadsheetApp.flush(); } finally { lock.releaseLock(); }
   }
-  return out(Object.assign({ ok: true, v: 3, owner: owner, refused: refused }, read(ss, owner)));
+  if (Array.isArray(b.ops) && b.ops.some(o => o && o.k === 'log' && o.v && o.v.i === 'laundry')) { try { washerPlan(ss, b.ops, b.pid); } catch (err) { console.error(err); } }
+  return out(Object.assign({ ok: true, v: 4, owner: owner, refused: refused }, read(ss, owner)));
 }
 
 const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
@@ -306,7 +307,7 @@ function askGemini(ss, b, prompt, keep) { // gives { list } or { why }
   if (!k) return { why: 'nokey' };
   const pic = typeof b.data === 'string' && b.data ? [{ inline_data: { mime_type: 'image/jpeg', data: b.data } }] : [];
   if (pic.length ? b.type !== 'image/jpeg' || b.data.length > 8e6 : !keep) return { why: 'unclear' };
-  for (const model of MODELS) {
+  for (const model of keep ? MODELS.slice().reverse() : MODELS) { // for plain sorting the quickest one goes first
     let r;
     try { r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
       method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': k }, muteHttpExceptions: true,
@@ -555,6 +556,33 @@ function phoneAsk(ss, b, owner) {
   if (!PUSH_HOSTS.test(b.endpoint || '')) return { ok: false, error: 'bad' };
   sh.getRange(was ? was.row : sh.getLastRow() + 1, 1, 1, 6).setValues([[words(id), words(b.endpoint, 1500), words(b.name, 24), owner, was ? was.added || new Date() : new Date(), false]]);
   return { ok: true };
+}
+
+// ---- washing machine ----
+// A load is one laundry entry, "Started, 60 min". When the time is up, the phone that started it gets a notification
+function washerPlan(ss, ops, pid) {
+  const p = PropertiesService.getScriptProperties(), map = JSON.parse(p.getProperty('washer') || '{}'), phone = /^[\w-]{6,60}$/.test(String(pid || '')) ? String(pid) : '';
+  ops.forEach(o => { const v = o && o.v || {}; if (o && o.k === 'log' && v.i === 'laundry' && /^Started, \d+ min$/.test(String(v.w || '')) && !map[v.id]) map[v.id] = { phone: phone }; });
+  p.setProperty('washer', JSON.stringify(map));
+  washerDone(ss);
+}
+function washerDone(e) { // also runs by itself from its own timer
+  const ss = e && e.getSheetByName ? e : SpreadsheetApp.getActive(), p = PropertiesService.getScriptProperties(), map = JSON.parse(p.getProperty('washer') || '{}'), now = Date.now(), keep = {};
+  let next = 0;
+  rows(ss, 'Log').forEach(r => {
+    const m = /^Started, (\d+) min$/.exec(String(r.which)), id = String(r.id);
+    if (!m || String(r.item) !== 'laundry' || yes(r.removed) || ms(r.when) < now - 6 * 36e5) return;
+    const end = ms(r.when) + m[1] * 6e4, got = map[id] || { phone: '' };
+    keep[id] = got;
+    if (end > now + 2e4) { got.sent = false; next = next ? Math.min(next, end) : end; return; }
+    if (got.sent) return;
+    got.sent = true;
+    const all = rows(ss, 'Phones').filter(f => !yes(f.removed)), mine = all.filter(f => String(f.id) === got.phone);
+    (mine.length ? mine : all.filter(f => yes(f.owner))).forEach(f => { try { sendPush(ss, f, { title: 'Laundry is done!', body: 'Time to move it to the dryer.', url: './?log=washer-done' }); } catch (err) { console.error(err); } });
+  });
+  p.setProperty('washer', JSON.stringify(keep));
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'washerDone').forEach(t => ScriptApp.deleteTrigger(t));
+  if (next) ScriptApp.newTrigger('washerDone').timeBased().after(Math.max(1000, next - now)).create();
 }
 
 // Around 10 at night: only what is not done, in one message
